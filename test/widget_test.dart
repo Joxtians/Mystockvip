@@ -1,13 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:project_akhir_semester/database/pembantu_database.dart';
+import 'package:project_akhir_semester/konfigurasi/tema_aplikasi.dart';
 import 'package:project_akhir_semester/layanan/layanan_inventaris.dart';
 import 'package:project_akhir_semester/main.dart';
+import 'package:project_akhir_semester/widget/logo_mystockvip.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   sqfliteFfiInit();
   GoogleFonts.config.allowRuntimeFetching = false;
+  TemaAplikasi.gunakanGoogleFonts = false;
 
   testWidgets('Menampilkan 4 tab navigasi utama dan data dashboard MyStockVIP', (
     WidgetTester tester,
@@ -39,7 +42,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('MyStockVIP'), findsOneWidget);
+    expect(find.byType(LogoMyStockVip), findsOneWidget);
+    expect(find.text('INVENTORY TRACKER'), findsOneWidget);
     expect(find.text('Ringkasan'), findsOneWidget);
     expect(find.text('Inventaris'), findsOneWidget);
     expect(find.text('Kalkulator'), findsOneWidget);

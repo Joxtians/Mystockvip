@@ -356,7 +356,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                         style: TemaAplikasi.gayaAngka(
                           ukuran: 16,
                           tebal: FontWeight.w800,
-                          warna: TemaAplikasi.primerHijau,
+                          warna: TemaAplikasi.navyMerek,
                         ),
                       ),
                     ],
@@ -366,7 +366,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                     min: 5,
                     max: 80,
                     divisions: 75,
-                    activeColor: TemaAplikasi.primerHijau,
+                    activeColor: TemaAplikasi.navyMerek,
                     onChanged: (nilai) {
                       setState(() => _targetMarginPersen = nilai.roundToDouble());
                     },
@@ -391,7 +391,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: TemaAplikasi.primerHijau,
+              color: TemaAplikasi.navyMerek,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -403,7 +403,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                     fontSize: 11.5,
                     letterSpacing: 0.8,
                     fontWeight: FontWeight.w700,
-                    color: TemaAplikasi.hijauLembut,
+                    color: TemaAplikasi.emasVip,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -424,14 +424,17 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Rekomendasi Harga Jual',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                    const Expanded(
+                      child: Text(
+                        'Rekomendasi Harga Jual',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       FormatRupiah.formatNominal(hasil.hargaJual),
                       style: TemaAplikasi.gayaAngka(
@@ -444,21 +447,41 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                 ),
                 const SizedBox(height: 10),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
                       'Laba Bersih / Unit',
                       style: TextStyle(color: Colors.white70, fontSize: 13.5),
                     ),
-                    Text(
-                      '${FormatRupiah.formatNominal(hasil.labaPerUnit)} '
-                      '(Margin ${FormatRupiah.formatPersen(hasil.persenMargin)} • Markup ${FormatRupiah.formatPersen(hasil.persenMarkup)})',
-                      style: TemaAplikasi.gayaAngka(
-                        ukuran: 13.5,
-                        tebal: FontWeight.w700,
-                        warna: hasil.labaPerUnit >= 0
-                            ? const Color(0xFFA7F3D0)
-                            : const Color(0xFFFCA5A5),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            FormatRupiah.formatNominal(hasil.labaPerUnit),
+                            style: TemaAplikasi.gayaAngka(
+                              ukuran: 15,
+                              tebal: FontWeight.w800,
+                              warna: hasil.labaPerUnit >= 0
+                                  ? const Color(0xFFA7F3D0)
+                                  : const Color(0xFFFCA5A5),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Margin ${FormatRupiah.formatPersen(hasil.persenMargin)} • Markup ${FormatRupiah.formatPersen(hasil.persenMarkup)}',
+                            textAlign: TextAlign.end,
+                            style: TemaAplikasi.gayaAngka(
+                              ukuran: 12,
+                              tebal: FontWeight.w600,
+                              warna: hasil.labaPerUnit >= 0
+                                  ? const Color(0xFFA7F3D0)
+                                  : const Color(0xFFFCA5A5),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -498,17 +521,22 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
   Widget _barisRingkasanGelap(String label, String nilai, {bool tebal = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: tebal ? Colors.white : Colors.white70,
-            fontSize: 13.5,
-            fontWeight: tebal ? FontWeight.w700 : FontWeight.w400,
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: tebal ? Colors.white : Colors.white70,
+              fontSize: 13.5,
+              fontWeight: tebal ? FontWeight.w700 : FontWeight.w400,
+            ),
           ),
         ),
+        const SizedBox(width: 12),
         Text(
           nilai,
+          textAlign: TextAlign.end,
           style: TemaAplikasi.gayaAngka(
             ukuran: tebal ? 15.5 : 13.5,
             tebal: tebal ? FontWeight.w800 : FontWeight.w600,

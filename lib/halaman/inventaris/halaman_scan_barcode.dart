@@ -43,6 +43,52 @@ class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
     }
   }
 
+  Future<void> _bukaDialogInputManual() async {
+    final pengontrolSku = TextEditingController();
+    final kodeManual = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Input Kode SKU Manual'),
+        content: TextField(
+          controller: pengontrolSku,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            labelText: 'Kode SKU / Barcode',
+            hintText: 'Contoh: VIP-KOP-001',
+          ),
+          onSubmitted: (nilai) {
+            final bersih = nilai.trim();
+            if (bersih.isNotEmpty) {
+              Navigator.of(ctx).pop(bersih);
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final bersih = pengontrolSku.text.trim();
+              if (bersih.isNotEmpty) {
+                Navigator.of(ctx).pop(bersih);
+              }
+            },
+            child: const Text('Gunakan Kode'),
+          ),
+        ],
+      ),
+    );
+    pengontrolSku.dispose();
+
+    if (kodeManual != null && kodeManual.isNotEmpty && mounted) {
+      _sudahTerdeteksi = true;
+      Navigator.of(context).pop(kodeManual);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -118,18 +164,34 @@ class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
           Positioned(
             left: 24,
             right: 24,
-            bottom: 36,
+            bottom: 32,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(12),
+                color: Colors.black.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: const Text(
-                'Arahkan kamera ke barcode kemasan atau stiker QR produk. '
-                'Pemindaian berjalan 100% offline di perangkat ini.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 13),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Arahkan kamera ke barcode kemasan atau stiker QR produk. '
+                    'Pemindaian berjalan 100% offline di perangkat ini.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _bukaDialogInputManual,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white54),
+                      minimumSize: const Size(double.infinity, 44),
+                    ),
+                    icon: const Icon(Icons.keyboard_alt_outlined, size: 18),
+                    label: const Text('Ketik Kode SKU Manual'),
+                  ),
+                ],
               ),
             ),
           ),

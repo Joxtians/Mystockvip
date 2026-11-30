@@ -135,7 +135,7 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
             MaterialPageRoute(builder: (_) => const HalamanFormProduk()),
           );
         },
-        backgroundColor: TemaAplikasi.primerHijau,
+        backgroundColor: TemaAplikasi.navyMerek,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Tambah Produk'),
@@ -171,7 +171,7 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
                   onPressed: _pindaiDanCariProduk,
                   tooltip: 'Scan Barcode / QR',
                   style: IconButton.styleFrom(
-                    backgroundColor: TemaAplikasi.primerHijau,
+                    backgroundColor: TemaAplikasi.navyMerek,
                     foregroundColor: Colors.white,
                     minimumSize: const Size(50, 50),
                     shape: RoundedRectangleBorder(

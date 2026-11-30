@@ -7,6 +7,7 @@ import '../../layanan/layanan_ekspor_csv.dart';
 import '../../layanan/layanan_inventaris.dart';
 import '../../widget/kartu_ringkasan_kpi.dart';
 import '../../widget/lencana_status_stok.dart';
+import '../../widget/logo_mystockvip.dart';
 import '../inventaris/halaman_detail_produk.dart';
 
 /// Halaman beranda (Dashboard Ringkasan) yang menampilkan KPI aset, laba, peringatan restock, dan mutasi terbaru.
@@ -48,21 +49,11 @@ class HalamanRingkasan extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: const Row(
           children: [
-            Text(
-              'MyStockVIP',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
-            Text(
-              'Ringkasan Inventaris & Laba Lokal',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: TemaAplikasi.teksRedup,
-              ),
-            ),
+            LogoMyStockVip(ukuran: 36),
+            SizedBox(width: 10),
+            WordmarkMyStockVip(tampilkanSubjudul: true),
           ],
         ),
         actions: [
