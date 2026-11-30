@@ -487,6 +487,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                 Expanded(
                   child: DropdownButtonFormField<int>(
                     initialValue: kategoriAktifId,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Kategori *'),
                     items: daftarKategori
                         .map(

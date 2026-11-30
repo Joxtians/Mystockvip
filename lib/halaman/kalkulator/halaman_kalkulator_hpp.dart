@@ -177,6 +177,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
           // Pemilih produk target (opsional)
           DropdownButtonFormField<int?>(
             initialValue: _produkTerpilih?.id,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Terapkan ke Produk (Opsional)',
               prefixIcon: Icon(Icons.inventory_2_outlined),

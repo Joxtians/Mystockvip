@@ -81,13 +81,16 @@ class HalamanRingkasan extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                 children: [
                   // Grid 2x2 Kartu KPI Utama
-                  GridView.count(
-                    crossAxisCount: 2,
+                  GridView(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 1.32,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 124,
+                        ),
                     children: [
                       KartuRingkasanKpi(
                         judul: 'Nilai Aset Stok',
@@ -193,12 +196,13 @@ class HalamanRingkasan extends StatelessWidget {
                       ),
                     )
                   else
-                    Container(
-                      decoration: BoxDecoration(
-                        color: TemaAplikasi.permukaanKartu,
+                    Material(
+                      color: TemaAplikasi.permukaanKartu,
+                      shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: TemaAplikasi.garisBatas),
+                        side: const BorderSide(color: TemaAplikasi.garisBatas),
                       ),
+                      clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
                           for (int i = 0; i < produkMenipis.length; i++) ...[

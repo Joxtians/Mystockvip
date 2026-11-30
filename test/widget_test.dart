@@ -46,6 +46,7 @@ void main() {
     expect(find.text('Katalog'), findsOneWidget);
 
     // Pastikan data seeder tampil di halaman Ringkasan
+    expect(find.text('Nilai Aset Stok'), findsOneWidget);
     expect(find.text('5 SKU'), findsOneWidget);
     expect(find.text('Perlu Segera Restock'), findsOneWidget);
 
@@ -53,7 +54,7 @@ void main() {
     await tester.tap(find.text('Inventaris'));
     await tester.pumpAndSettle();
     expect(find.text('Inventaris Barang'), findsOneWidget);
-    expect(find.text('Kopi Arabika Gayo 250g'), findsOneWidget);
+    expect(find.text('Bubuk Matcha Latte 100g'), findsOneWidget);
 
     // Pindah ke tab Kalkulator dan Katalog
     await tester.tap(find.text('Kalkulator'));
