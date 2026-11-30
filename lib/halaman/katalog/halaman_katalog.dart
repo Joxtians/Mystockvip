@@ -8,6 +8,7 @@ import '../../konfigurasi/tema_aplikasi.dart';
 import '../../layanan/layanan_ekspor_csv.dart';
 import '../../layanan/layanan_inventaris.dart';
 import '../../model/produk_model.dart';
+import '../../widget/efek_tekan_halus.dart';
 import '../../widget/lencana_status_stok.dart';
 
 /// Halaman Katalog Produk khusus pelanggan (menyembunyikan harga modal & HPP).
@@ -290,83 +291,85 @@ class _KartuKatalogPelanggan extends StatelessWidget {
         produk.pathFoto!.isNotEmpty &&
         File(produk.pathFoto!).existsSync();
 
-    return Material(
-      color: TemaAplikasi.permukaanKartu,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: saatDitekan,
+    return EfekTekanHalus(
+      child: Material(
+        color: TemaAplikasi.permukaanKartu,
         borderRadius: BorderRadius.circular(16),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: TemaAplikasi.garisBatas),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                  child: Container(
-                    width: double.infinity,
-                    color: TemaAplikasi.permukaanSekunder,
-                    child: adaFoto
-                        ? Image.file(
-                            File(produk.pathFoto!),
-                            fit: BoxFit.cover,
-                          )
-                        : Icon(
-                            ikonKategori,
-                            size: 38,
-                            color: TemaAplikasi.primerHijau,
-                          ),
+        child: InkWell(
+          onTap: saatDitekan,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: TemaAplikasi.garisBatas),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(16),
+                    ),
+                    child: Container(
+                      width: double.infinity,
+                      color: TemaAplikasi.permukaanSekunder,
+                      child: adaFoto
+                          ? Image.file(
+                              File(produk.pathFoto!),
+                              fit: BoxFit.cover,
+                            )
+                          : Icon(
+                              ikonKategori,
+                              size: 38,
+                              color: TemaAplikasi.primerHijau,
+                            ),
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      produk.namaKategori ?? 'Umum',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: TemaAplikasi.teksRedup,
-                        fontWeight: FontWeight.w600,
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        produk.namaKategori ?? 'Umum',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: TemaAplikasi.teksRedup,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      produk.namaProduk,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: TemaAplikasi.teksUtama,
-                        height: 1.25,
+                      const SizedBox(height: 4),
+                      Text(
+                        produk.namaProduk,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: TemaAplikasi.teksUtama,
+                          height: 1.25,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      FormatRupiah.formatNominal(produk.hargaJual),
-                      style: TemaAplikasi.gayaAngka(
-                        ukuran: 14.5,
-                        tebal: FontWeight.w800,
-                        warna: TemaAplikasi.primerHijau,
+                      const SizedBox(height: 8),
+                      Text(
+                        FormatRupiah.formatNominal(produk.hargaJual),
+                        style: TemaAplikasi.gayaAngka(
+                          ukuran: 14.5,
+                          tebal: FontWeight.w800,
+                          warna: TemaAplikasi.primerHijau,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    LencanaStatusStok(produk: produk, tampilkanJumlah: false),
-                  ],
+                      const SizedBox(height: 6),
+                      LencanaStatusStok(produk: produk, tampilkanJumlah: false),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

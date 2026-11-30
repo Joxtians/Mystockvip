@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../../konfigurasi/format_rupiah.dart';
 import '../../konfigurasi/tema_aplikasi.dart';
+import '../../konfigurasi/transisi_halaman.dart';
 import '../../layanan/layanan_inventaris.dart';
 import '../../model/produk_model.dart';
 import 'halaman_scan_barcode.dart';
@@ -171,8 +172,8 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
 
   Future<void> _pindaiBarcodeKeSku() async {
     final hasilScan = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => const HalamanScanBarcode(
+      buatRuteTransisiHalus(
+        const HalamanScanBarcode(
           judulHalaman: 'Scan Barcode untuk SKU',
         ),
       ),

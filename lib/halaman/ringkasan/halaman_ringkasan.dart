@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../konfigurasi/format_rupiah.dart';
 import '../../konfigurasi/tema_aplikasi.dart';
+import '../../konfigurasi/transisi_halaman.dart';
 import '../../layanan/layanan_ekspor_csv.dart';
 import '../../layanan/layanan_inventaris.dart';
 import '../../widget/kartu_ringkasan_kpi.dart';
@@ -201,8 +202,8 @@ class HalamanRingkasan extends StatelessWidget {
                             ListTile(
                               onTap: () {
                                 Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => HalamanDetailProduk(
+                                  buatRuteTransisiHalus(
+                                    HalamanDetailProduk(
                                       produkId: produkMenipis[i].id!,
                                     ),
                                   ),

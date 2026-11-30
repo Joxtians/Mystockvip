@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../konfigurasi/format_rupiah.dart';
 import '../../konfigurasi/tema_aplikasi.dart';
+import '../../konfigurasi/transisi_halaman.dart';
 import '../../layanan/layanan_inventaris.dart';
 import '../../model/komponen_hpp_model.dart';
 import '../../model/produk_model.dart';
@@ -168,9 +169,7 @@ class _HalamanDetailProdukState extends State<HalamanDetailProduk> {
           IconButton(
             onPressed: () async {
               final diperbarui = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(
-                  builder: (_) => HalamanFormProduk(produkEdit: produk),
-                ),
+                buatRuteTransisiHalus(HalamanFormProduk(produkEdit: produk)),
               );
               if (diperbarui == true) {
                 _muatRincianTambahan();

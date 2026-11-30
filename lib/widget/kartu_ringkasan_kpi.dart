@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../konfigurasi/tema_aplikasi.dart';
+import 'efek_tekan_halus.dart';
 
 /// Kartu ringkasan indikator kinerja utama (KPI) untuk halaman dashboard Ringkasan.
 class KartuRingkasanKpi extends StatelessWidget {
@@ -25,7 +26,7 @@ class KartuRingkasanKpi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    final kartu = Material(
       color: TemaAplikasi.permukaanKartu,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
@@ -94,5 +95,10 @@ class KartuRingkasanKpi extends StatelessWidget {
         ),
       ),
     );
+
+    if (saatDitekan == null) {
+      return kartu;
+    }
+    return EfekTekanHalus(child: kartu);
   }
 }

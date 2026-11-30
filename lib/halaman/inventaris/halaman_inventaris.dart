@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../konfigurasi/tema_aplikasi.dart';
+import '../../konfigurasi/transisi_halaman.dart';
 import '../../layanan/layanan_ekspor_csv.dart';
 import '../../layanan/layanan_inventaris.dart';
 import '../../widget/kartu_produk.dart';
@@ -28,8 +29,8 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
 
   Future<void> _pindaiDanCariProduk() async {
     final kodeTerbaca = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => const HalamanScanBarcode(
+      buatRuteTransisiHalus(
+        const HalamanScanBarcode(
           judulHalaman: 'Cari / Claim Produk via Scan',
         ),
       ),
@@ -49,8 +50,8 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
     if (produkCocok != null) {
       // Langsung buka halaman detail produk agar bisa cepat melakukan stok keluar/claim
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => HalamanDetailProduk(produkId: produkCocok.id!),
+        buatRuteTransisiHalus(
+          HalamanDetailProduk(produkId: produkCocok.id!),
         ),
       );
       return;
@@ -80,9 +81,7 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
 
     if (tambahBaru == true && mounted) {
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => HalamanFormProduk(skuAwal: kodeTerbaca),
-        ),
+        buatRuteTransisiHalus(HalamanFormProduk(skuAwal: kodeTerbaca)),
       );
     }
   }
@@ -132,7 +131,7 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const HalamanFormProduk()),
+            buatRuteTransisiHalus(const HalamanFormProduk()),
           );
         },
         backgroundColor: TemaAplikasi.navyMerek,
@@ -274,8 +273,8 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
                                   Icons.inventory_2_outlined,
                               saatDitekan: () {
                                 Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => HalamanDetailProduk(
+                                  buatRuteTransisiHalus(
+                                    HalamanDetailProduk(
                                       produkId: produk.id!,
                                     ),
                                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'halaman/halaman_splash.dart';
 import 'halaman/halaman_utama.dart';
 import 'konfigurasi/tema_aplikasi.dart';
 import 'layanan/layanan_inventaris.dart';
@@ -14,11 +15,13 @@ void main() {
 class AplikasiMyStockVip extends StatelessWidget {
   final LayananInventaris? layananPengujian;
   final bool muatOtomatis;
+  final bool tampilkanSplash;
 
   const AplikasiMyStockVip({
     super.key,
     this.layananPengujian,
     this.muatOtomatis = true,
+    this.tampilkanSplash = true,
   });
 
   @override
@@ -35,7 +38,7 @@ class AplikasiMyStockVip extends StatelessWidget {
         title: 'MyStockVIP',
         debugShowCheckedModeBanner: false,
         theme: TemaAplikasi.buatTemaTerang(),
-        home: const HalamanUtama(),
+        home: tampilkanSplash ? const HalamanSplash() : const HalamanUtama(),
       ),
     );
   }
