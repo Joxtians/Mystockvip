@@ -1,30 +1,69 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:google_fonts/google_fonts.dart';
+import 'package:project_akhir_semester/database/pembantu_database.dart';
+import 'package:project_akhir_semester/layanan/layanan_inventaris.dart';
 import 'package:project_akhir_semester/main.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  sqfliteFfiInit();
+  GoogleFonts.config.allowRuntimeFetching = false;
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('Menampilkan 4 tab navigasi utama dan data dashboard MyStockVIP', (
+    WidgetTester tester,
+  ) async {
+    late LayananInventaris layanan;
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Jalankan inisialisasi SQLite FFI di luar FakeAsync milik testWidgets
+    await tester.runAsync(() async {
+      final dbMemori = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onConfigure: (db) async {
+            await db.execute('PRAGMA foreign_keys = ON');
+          },
+          onCreate: (db, versi) async {
+            await PembantuDatabase.buatSkemaTabel(db);
+            await PembantuDatabase.isiDataContohAwal(db);
+          },
+        ),
+      );
+      PembantuDatabase.aturDatabasePengujian(dbMemori);
+      layanan = LayananInventaris();
+      await layanan.muatSemuaData();
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.pumpWidget(
+      AplikasiMyStockVip(layananPengujian: layanan, muatOtomatis: false),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('MyStockVIP'), findsOneWidget);
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.text('Inventaris'), findsOneWidget);
+    expect(find.text('Kalkulator'), findsOneWidget);
+    expect(find.text('Katalog'), findsOneWidget);
+
+    // Pastikan data seeder tampil di halaman Ringkasan
+    expect(find.text('5 SKU'), findsOneWidget);
+    expect(find.text('Perlu Segera Restock'), findsOneWidget);
+
+    // Pindah ke tab Inventaris dan pastikan produk seeder terlihat
+    await tester.tap(find.text('Inventaris'));
+    await tester.pumpAndSettle();
+    expect(find.text('Inventaris Barang'), findsOneWidget);
+    expect(find.text('Kopi Arabika Gayo 250g'), findsOneWidget);
+
+    // Pindah ke tab Kalkulator dan Katalog
+    await tester.tap(find.text('Kalkulator'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kalkulator HPP & Laba'), findsOneWidget);
+
+    await tester.tap(find.text('Katalog'));
+    await tester.pumpAndSettle();
+    expect(find.text('Katalog Produk'), findsOneWidget);
+
+    await tester.runAsync(() => PembantuDatabase.resetDatabasePengujian());
   });
 }
