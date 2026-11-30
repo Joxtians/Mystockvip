@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../konfigurasi/format_rupiah.dart';
 import '../../konfigurasi/tema_aplikasi.dart';
 import '../../konfigurasi/transisi_halaman.dart';
+import '../../layanan/layanan_ekspor_csv.dart';
 import '../../layanan/layanan_inventaris.dart';
 import '../../model/komponen_hpp_model.dart';
 import '../../model/produk_model.dart';
@@ -55,6 +56,7 @@ class _HalamanDetailProdukState extends State<HalamanDetailProduk> {
   }
 
   void _tampilkanDialogQr(ProdukModel produk) {
+    final kunciQrDialog = GlobalKey();
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -62,17 +64,20 @@ class _HalamanDetailProdukState extends State<HalamanDetailProduk> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: TemaAplikasi.garisBatas),
-              ),
-              child: QrImageView(
-                data: produk.kodeSku,
-                version: QrVersions.auto,
-                size: 200,
+            RepaintBoundary(
+              key: kunciQrDialog,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: TemaAplikasi.garisBatas),
+                ),
+                child: QrImageView(
+                  data: produk.kodeSku,
+                  version: QrVersions.auto,
+                  size: 200,
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -86,7 +91,7 @@ class _HalamanDetailProdukState extends State<HalamanDetailProduk> {
               produk.kodeSku,
               style: TemaAplikasi.gayaAngka(
                 ukuran: 14,
-                warna: TemaAplikasi.primerHijau,
+                warna: TemaAplikasi.navyMerek,
               ),
             ),
             const SizedBox(height: 8),
@@ -98,9 +103,28 @@ class _HalamanDetailProdukState extends State<HalamanDetailProduk> {
           ],
         ),
         actions: [
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Tutup'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              try {
+                await LayananEksporCsv.bagikanGambarWidgetQr(
+                  kunciWidgetQr: kunciQrDialog,
+                  kodeSku: produk.kodeSku,
+                  namaProduk: produk.namaProduk,
+                );
+              } catch (kesalahan) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Gagal membagikan QR: $kesalahan')),
+                  );
+                }
+              }
+            },
+            icon: const Icon(Icons.share_outlined, size: 18),
+            label: const Text('Bagikan QR'),
           ),
         ],
       ),

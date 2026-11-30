@@ -166,6 +166,24 @@ class LayananInventaris extends ChangeNotifier {
     return idBaru;
   }
 
+  /// Menghapus kategori buatan pengguna dan menyetel ulang filter jika sedang dipilih.
+  Future<void> hapusKategori(int kategoriId) async {
+    if (_kategoriTerpilihId == kategoriId) {
+      _kategoriTerpilihId = null;
+    }
+    await _pembantuDb.hapusKategori(kategoriId);
+    await muatSemuaData();
+  }
+
+  /// Menghapus seluruh data inventaris, kategori, dan riwayat lokal secara menyeluruh.
+  Future<void> resetSemuaData() async {
+    _kataKunciPencarian = '';
+    _kategoriTerpilihId = null;
+    _hanyaStokMenipis = false;
+    await _pembantuDb.resetSemuaData();
+    await muatSemuaData();
+  }
+
   /// Menambahkan produk baru dan langsung mencatat stok awal jika jumlah > 0.
   Future<int> tambahProduk(ProdukModel produk) async {
     final idBaru = await _pembantuDb.tambahProduk(produk);

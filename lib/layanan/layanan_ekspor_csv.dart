@@ -1,5 +1,8 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as jalur;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -157,5 +160,38 @@ class LayananEksporCsv {
     }
 
     await Share.share(teksKatalog, subject: produk.namaProduk);
+  }
+
+  /// Mengubah tampilan widget QR menjadi gambar PNG lalu membagikannya untuk dicetak/ditempel.
+  static Future<void> bagikanGambarWidgetQr({
+    required GlobalKey kunciWidgetQr,
+    required String kodeSku,
+    required String namaProduk,
+  }) async {
+    final objekRender = kunciWidgetQr.currentContext?.findRenderObject();
+    if (objekRender is! RenderRepaintBoundary) {
+      throw Exception('Gambar QR belum siap dibagikan.');
+    }
+
+    final gambar = await objekRender.toImage(pixelRatio: 3.0);
+    final dataByte = await gambar.toByteData(format: ui.ImageByteFormat.png);
+    if (dataByte == null) {
+      throw Exception('Gagal membuat file gambar QR.');
+    }
+
+    final direktoriSementara = await getTemporaryDirectory();
+    final namaBersih = kodeSku.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final lokasiFile = jalur.join(
+      direktoriSementara.path,
+      'qr_${namaBersih}_${DateTime.now().millisecondsSinceEpoch}.png',
+    );
+    await File(lokasiFile).writeAsBytes(dataByte.buffer.asUint8List());
+
+    final labelProduk = namaProduk.trim().isEmpty ? 'Produk Baru' : namaProduk.trim();
+    await Share.shareXFiles(
+      [XFile(lokasiFile, mimeType: 'image/png')],
+      text: 'Stiker QR SKU: $kodeSku ($labelProduk)',
+      subject: 'QR Code SKU $kodeSku',
+    );
   }
 }

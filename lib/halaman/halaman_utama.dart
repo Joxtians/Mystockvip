@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'inventaris/halaman_inventaris.dart';
-import 'kalkulator/halaman_kalkulator_hpp.dart';
 import 'katalog/halaman_katalog.dart';
 import 'ringkasan/halaman_ringkasan.dart';
 
-/// Kerangka navigasi utama dengan 4 tab inti dan animasi transisi terarah.
+/// Kerangka navigasi utama dengan 3 tab inti dan animasi transisi terarah.
 class HalamanUtama extends StatefulWidget {
   const HalamanUtama({super.key});
 
@@ -34,7 +33,6 @@ class _HalamanUtamaState extends State<HalamanUtama> {
     final daftarHalaman = [
       HalamanRingkasan(saatPindahTab: _pindahTab),
       const HalamanInventaris(),
-      const HalamanKalkulatorHpp(),
       const HalamanKatalog(),
     ];
 
@@ -83,11 +81,6 @@ class _HalamanUtamaState extends State<HalamanUtama> {
             icon: Icon(Icons.inventory_2_outlined),
             selectedIcon: Icon(Icons.inventory_2),
             label: 'Inventaris',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calculate_outlined),
-            selectedIcon: Icon(Icons.calculate),
-            label: 'Kalkulator',
           ),
           NavigationDestination(
             icon: Icon(Icons.storefront_outlined),

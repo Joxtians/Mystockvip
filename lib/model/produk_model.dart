@@ -1,7 +1,7 @@
 /// Model data utama untuk produk inventaris, HPP, dan katalog penjualan.
 class ProdukModel {
   final int? id;
-  final int kategoriId;
+  final int? kategoriId;
   final String? namaKategori;
   final String kodeSku;
   final String namaProduk;
@@ -19,7 +19,7 @@ class ProdukModel {
 
   const ProdukModel({
     this.id,
-    required this.kategoriId,
+    this.kategoriId,
     this.namaKategori,
     required this.kodeSku,
     required this.namaProduk,
@@ -40,7 +40,7 @@ class ProdukModel {
   factory ProdukModel.dariMap(Map<String, dynamic> peta) {
     return ProdukModel(
       id: peta['id'] as int?,
-      kategoriId: (peta['kategori_id'] ?? 1) as int,
+      kategoriId: peta['kategori_id'] as int?,
       namaKategori: peta['nama_kategori'] as String?,
       kodeSku: (peta['kode_sku'] ?? '') as String,
       namaProduk: (peta['nama_produk'] ?? '') as String,
@@ -111,6 +111,7 @@ class ProdukModel {
   ProdukModel salinDengan({
     int? id,
     int? kategoriId,
+    bool hapusKategori = false,
     String? namaKategori,
     String? kodeSku,
     String? namaProduk,
@@ -129,8 +130,8 @@ class ProdukModel {
   }) {
     return ProdukModel(
       id: id ?? this.id,
-      kategoriId: kategoriId ?? this.kategoriId,
-      namaKategori: namaKategori ?? this.namaKategori,
+      kategoriId: hapusKategori ? null : (kategoriId ?? this.kategoriId),
+      namaKategori: hapusKategori ? null : (namaKategori ?? this.namaKategori),
       kodeSku: kodeSku ?? this.kodeSku,
       namaProduk: namaProduk ?? this.namaProduk,
       deskripsi: deskripsi ?? this.deskripsi,

@@ -1,38 +1,86 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../konfigurasi/format_rupiah.dart';
 import '../../konfigurasi/tema_aplikasi.dart';
-import '../../layanan/layanan_inventaris.dart';
 import '../../layanan/layanan_kalkulator_hpp.dart';
 import '../../model/komponen_hpp_model.dart';
-import '../../model/produk_model.dart';
 
-/// Halaman interaktif Kalkulator HPP, Margin Laba, dan Rekomendasi Harga Jual.
+/// Paket hasil perhitungan kalkulator untuk dikirim langsung ke formulir produk.
+class HasilInputKalkulator {
+  final double hargaBeliAwal;
+  final double hargaHpp;
+  final double hargaJual;
+  final List<KomponenHppModel> daftarKomponen;
+
+  const HasilInputKalkulator({
+    required this.hargaBeliAwal,
+    required this.hargaHpp,
+    required this.hargaJual,
+    required this.daftarKomponen,
+  });
+}
+
+/// Halaman Kalkulator HPP & Margin untuk menentukan modal, biaya tambahan, dan harga jual produk.
 class HalamanKalkulatorHpp extends StatefulWidget {
-  const HalamanKalkulatorHpp({super.key});
+  final double? hargaBeliAwal;
+  final double? hargaJualAwal;
+  final List<KomponenHppModel> daftarKomponenAwal;
+
+  const HalamanKalkulatorHpp({
+    super.key,
+    this.hargaBeliAwal,
+    this.hargaJualAwal,
+    this.daftarKomponenAwal = const [],
+  });
 
   @override
   State<HalamanKalkulatorHpp> createState() => _HalamanKalkulatorHppState();
 }
 
 class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
-  final TextEditingController _pengontrolHargaModal = TextEditingController(
-    text: '25000',
-  );
-  final TextEditingController _pengontrolHargaJualManual =
-      TextEditingController(text: '40000');
+  late final TextEditingController _pengontrolHargaModal;
+  late final TextEditingController _pengontrolHargaJualManual;
 
-  ProdukModel? _produkTerpilih;
   bool _modeTargetMargin = true;
   double _targetMarginPersen = 30.0;
-  bool _sedangMenyimpan = false;
+  final List<_ItemBiayaInput> _daftarBiaya = [];
 
-  // Daftar baris komponen biaya tambahan yang bisa ditambah/dihapus dinamis
-  final List<_ItemBiayaInput> _daftarBiaya = [
-    _ItemBiayaInput(nama: 'Kemasan & Label', nominal: '2500'),
-    _ItemBiayaInput(nama: 'Ongkir Bahan / Admin', nominal: '1500'),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    final modalAwal = widget.hargaBeliAwal;
+    final jualAwal = widget.hargaJualAwal;
+
+    _pengontrolHargaModal = TextEditingController(
+      text: (modalAwal != null && modalAwal > 0)
+          ? modalAwal.toStringAsFixed(0)
+          : '',
+    );
+    _pengontrolHargaJualManual = TextEditingController(
+      text: (jualAwal != null && jualAwal > 0)
+          ? jualAwal.toStringAsFixed(0)
+          : '',
+    );
+
+    for (final komponen in widget.daftarKomponenAwal) {
+      _daftarBiaya.add(
+        _ItemBiayaInput(
+          nama: komponen.namaBiaya,
+          nominal: komponen.nominal.toStringAsFixed(0),
+          jenisBiaya: komponen.jenisBiaya,
+        ),
+      );
+    }
+
+    if (modalAwal != null && jualAwal != null && jualAwal > 0) {
+      final hasilAwal = LayananKalkulatorHpp.hitungDariHargaJual(
+        hargaBeliAwal: modalAwal,
+        daftarBiaya: widget.daftarKomponenAwal,
+        hargaJual: jualAwal,
+      );
+      _targetMarginPersen = hasilAwal.persenMargin.clamp(5.0, 80.0);
+    }
+  }
 
   @override
   void dispose() {
@@ -42,47 +90,6 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
       item.buang();
     }
     super.dispose();
-  }
-
-  Future<void> _pilihProduk(ProdukModel? produk) async {
-    for (final item in _daftarBiaya) {
-      item.buang();
-    }
-    _daftarBiaya.clear();
-
-    if (produk == null) {
-      setState(() {
-        _produkTerpilih = null;
-        _pengontrolHargaModal.text = '25000';
-        _pengontrolHargaJualManual.text = '40000';
-        _daftarBiaya.add(_ItemBiayaInput(nama: 'Kemasan', nominal: '2000'));
-      });
-      return;
-    }
-
-    final layanan = context.read<LayananInventaris>();
-    final komponenTersimpan = await layanan.ambilKomponenHpp(produk.id!);
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      _produkTerpilih = produk;
-      _pengontrolHargaModal.text = produk.hargaBeliAwal.toStringAsFixed(0);
-      _pengontrolHargaJualManual.text = produk.hargaJual.toStringAsFixed(0);
-      _targetMarginPersen = produk.persenMargin.clamp(5.0, 80.0);
-
-      for (final komponen in komponenTersimpan) {
-        _daftarBiaya.add(
-          _ItemBiayaInput(
-            nama: komponen.namaBiaya,
-            nominal: komponen.nominal.toStringAsFixed(0),
-            jenisBiaya: komponen.jenisBiaya,
-          ),
-        );
-      }
-    });
   }
 
   List<KomponenHppModel> _kumpulkanKomponenModel() {
@@ -95,7 +102,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
       if (nama.isNotEmpty || nominal > 0) {
         hasil.add(
           KomponenHppModel(
-            produkId: _produkTerpilih?.id ?? 0,
+            produkId: 0,
             namaBiaya: nama.isEmpty ? 'Biaya Tambahan' : nama,
             jenisBiaya: item.jenisBiaya,
             nominal: nominal,
@@ -129,93 +136,47 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
     );
   }
 
-  Future<void> _terapkanKeProdukTerpilih(HasilKalkulasiHpp hasil) async {
-    if (_produkTerpilih == null || _produkTerpilih!.id == null) {
+  void _lanjutKeTambahProduk(HasilKalkulasiHpp hasil) {
+    if (hasil.hargaJual <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Masukkan harga modal atau harga jual yang valid (> Rp 0) sebelum lanjut.',
+          ),
+        ),
+      );
       return;
     }
 
-    setState(() => _sedangMenyimpan = true);
-
-    try {
-      final layanan = context.read<LayananInventaris>();
-      await layanan.simpanHasilKalkulatorKeProduk(
-        produkId: _produkTerpilih!.id!,
-        daftarKomponen: _kumpulkanKomponenModel(),
+    Navigator.of(context).pop(
+      HasilInputKalkulator(
         hargaBeliAwal: hasil.hargaBeliAwal,
-        hargaHppBaru: hasil.totalHpp,
-        hargaJualBaru: hasil.hargaJual,
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'HPP & harga jual "${_produkTerpilih!.namaProduk}" berhasil diperbarui!',
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _sedangMenyimpan = false);
-      }
-    }
+        hargaHpp: hasil.totalHpp,
+        hargaJual: hasil.hargaJual,
+        daftarKomponen: _kumpulkanKomponenModel(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final daftarProduk = context.watch<LayananInventaris>().daftarProduk;
     final hasil = _hitungHasilSaatIni();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kalkulator HPP & Laba'),
+        title: const Text('Kalkulator HPP & Harga Jual'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          // Pemilih produk target (opsional)
-          DropdownButtonFormField<int?>(
-            initialValue: _produkTerpilih?.id,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Terapkan ke Produk (Opsional)',
-              prefixIcon: Icon(Icons.inventory_2_outlined),
-            ),
-            items: [
-              const DropdownMenuItem<int?>(
-                value: null,
-                child: Text('Simulasi / Hitung Bebas'),
-              ),
-              for (final produk in daftarProduk)
-                DropdownMenuItem<int?>(
-                  value: produk.id,
-                  child: Text(
-                    '${produk.namaProduk} (${produk.kodeSku})',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (idDipilih) {
-              if (idDipilih == null) {
-                _pilihProduk(null);
-                return;
-              }
-              final produkCocok = daftarProduk.firstWhere(
-                (p) => p.id == idDipilih,
-              );
-              _pilihProduk(produkCocok);
-            },
-          ),
-          const SizedBox(height: 16),
-
           // Input Harga Beli / Bahan Baku Awal
           TextFormField(
             controller: _pengontrolHargaModal,
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
-              labelText: 'Harga Beli / Bahan Baku per Unit',
+              labelText: 'Harga Modal / Beli per Unit',
+              hintText: 'Masukkan nominal modal',
               prefixText: 'Rp ',
               prefixIcon: Icon(Icons.payments_outlined),
             ),
@@ -227,7 +188,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Komponen Biaya Tambahan',
+                'Biaya Tambahan (Opsional)',
                 style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
@@ -255,7 +216,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                 border: Border.all(color: TemaAplikasi.garisBatas),
               ),
               child: const Text(
-                'Belum ada biaya tambahan. Tekan "Tambah Biaya" untuk memasukkan kemasan, stiker, ongkir, dll.',
+                'Belum ada biaya tambahan. Tekan "Tambah Biaya" jika ada biaya kemasan, stiker, ongkir, atau admin.',
                 style: TextStyle(fontSize: 13, color: TemaAplikasi.teksRedup),
               ),
             )
@@ -371,6 +332,19 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                       setState(() => _targetMarginPersen = nilai.roundToDouble());
                     },
                   ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final persen in [15.0, 25.0, 30.0, 40.0, 50.0])
+                        ChoiceChip(
+                          label: Text('${persen.toInt()}%'),
+                          selected: (_targetMarginPersen - persen).abs() < 0.5,
+                          onSelected: (_) {
+                            setState(() => _targetMarginPersen = persen);
+                          },
+                        ),
+                    ],
+                  ),
                 ],
               ),
             )
@@ -381,6 +355,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'Harga Jual yang Diinginkan',
+                hintText: 'Masukkan harga jual',
                 prefixText: 'Rp ',
                 prefixIcon: Icon(Icons.sell_outlined),
               ),
@@ -426,7 +401,7 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
                   children: [
                     const Expanded(
                       child: Text(
-                        'Rekomendasi Harga Jual',
+                        'Harga Jual Otomatis',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -489,30 +464,13 @@ class _HalamanKalkulatorHppState extends State<HalamanKalkulatorHpp> {
               ],
             ),
           ),
+          const SizedBox(height: 18),
 
-          if (_produkTerpilih != null) ...[
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _sedangMenyimpan
-                  ? null
-                  : () => _terapkanKeProdukTerpilih(hasil),
-              icon: _sedangMenyimpan
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.check_circle_outline),
-              label: Text(
-                'Simpan HPP & Harga ke "${_produkTerpilih!.namaProduk}"',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+          FilledButton.icon(
+            onPressed: () => _lanjutKeTambahProduk(hasil),
+            icon: const Icon(Icons.arrow_forward_rounded),
+            label: const Text('Lanjut ke Tambah Produk'),
+          ),
         ],
       ),
     );

@@ -21,7 +21,6 @@ Future<LayananInventaris> _siapkanLayananPengujian(WidgetTester tester) async {
         },
         onCreate: (db, versi) async {
           await PembantuDatabase.buatSkemaTabel(db);
-          await PembantuDatabase.isiDataContohAwal(db);
         },
       ),
     );
@@ -37,7 +36,7 @@ void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
   TemaAplikasi.gunakanGoogleFonts = false;
 
-  testWidgets('Menampilkan 4 tab navigasi utama dan data dashboard MyStockVIP', (
+  testWidgets('Aplikasi baru dimulai bersih 0 SKU dengan 3 tab navigasi utama', (
     WidgetTester tester,
   ) async {
     final layanan = await _siapkanLayananPengujian(tester);
@@ -55,28 +54,25 @@ void main() {
     expect(find.text('INVENTORY TRACKER'), findsOneWidget);
     expect(find.text('Ringkasan'), findsOneWidget);
     expect(find.text('Inventaris'), findsOneWidget);
-    expect(find.text('Kalkulator'), findsOneWidget);
     expect(find.text('Katalog'), findsOneWidget);
+    expect(find.text('Kalkulator'), findsNothing);
 
-    // Pastikan data seeder tampil di halaman Ringkasan
-    expect(find.text('Nilai Aset Stok'), findsOneWidget);
-    expect(find.text('5 SKU'), findsOneWidget);
-    expect(find.text('Perlu Segera Restock'), findsOneWidget);
+    // Pastikan dashboard bersih saat awal pemasangan
+    expect(find.text('0 SKU'), findsOneWidget);
+    expect(find.text('Belum ada data inventaris'), findsOneWidget);
+    expect(find.text('Tambah Produk Pertama'), findsOneWidget);
 
-    // Pindah ke tab Inventaris dan pastikan produk seeder terlihat
+    // Pindah ke tab Inventaris (kosong + tombol Filter Baru)
     await tester.tap(find.text('Inventaris'));
     await tester.pumpAndSettle();
     expect(find.text('Inventaris Barang'), findsOneWidget);
-    expect(find.text('Bubuk Matcha Latte 100g'), findsOneWidget);
+    expect(find.text('Inventaris masih kosong'), findsOneWidget);
+    expect(find.text('Filter Baru'), findsOneWidget);
 
-    // Pindah ke tab Kalkulator dan Katalog
-    await tester.tap(find.text('Kalkulator'));
-    await tester.pumpAndSettle();
-    expect(find.text('Kalkulator HPP & Laba'), findsOneWidget);
-
+    // Pindah ke tab Katalog (kosong)
     await tester.tap(find.text('Katalog'));
     await tester.pumpAndSettle();
-    expect(find.text('Katalog Produk'), findsOneWidget);
+    expect(find.text('Katalog produk masih kosong'), findsOneWidget);
 
     await tester.runAsync(() => PembantuDatabase.resetDatabasePengujian());
   });
@@ -103,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HalamanUtama), findsOneWidget);
-    expect(find.text('Nilai Aset Stok'), findsOneWidget);
+    expect(find.text('Belum ada data inventaris'), findsOneWidget);
 
     await tester.runAsync(() => PembantuDatabase.resetDatabasePengujian());
   });

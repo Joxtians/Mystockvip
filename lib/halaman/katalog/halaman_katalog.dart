@@ -205,43 +205,72 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               ),
             ),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: const Text('Semua'),
-                    selected: _kategoriDipilihId == null,
-                    onSelected: (_) => setState(() => _kategoriDipilihId = null),
-                  ),
-                ),
-                for (final kategori in daftarKategori)
+          if (daftarKategori.isNotEmpty) ...[
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
-                      label: Text(kategori.namaKategori),
-                      selected: _kategoriDipilihId == kategori.id,
-                      onSelected: (terpilih) {
-                        setState(() {
-                          _kategoriDipilihId = terpilih ? kategori.id : null;
-                        });
-                      },
+                      label: const Text('Semua'),
+                      selected: _kategoriDipilihId == null,
+                      onSelected: (_) =>
+                          setState(() => _kategoriDipilihId = null),
                     ),
                   ),
-              ],
+                  for (final kategori in daftarKategori)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text(kategori.namaKategori),
+                        selected: _kategoriDipilihId == kategori.id,
+                        onSelected: (terpilih) {
+                          setState(() {
+                            _kategoriDipilihId = terpilih ? kategori.id : null;
+                          });
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
           Expanded(
             child: daftarTampil.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Belum ada produk yang ditampilkan di katalog.',
-                      style: TextStyle(color: TemaAplikasi.teksRedup),
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 32),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.storefront_outlined,
+                          size: 48,
+                          color: TemaAplikasi.teksRedup,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Katalog produk masih kosong',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: TemaAplikasi.teksUtama,
+                          ),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Produk yang Anda tambahkan dengan opsi "Tampilkan di Katalog" akan muncul otomatis di sini.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: TemaAplikasi.teksRedup,
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 : GridView.builder(

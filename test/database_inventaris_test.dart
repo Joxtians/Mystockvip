@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:project_akhir_semester/database/pembantu_database.dart';
+import 'package:project_akhir_semester/model/kategori_model.dart';
 import 'package:project_akhir_semester/model/komponen_hpp_model.dart';
 import 'package:project_akhir_semester/model/produk_model.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -19,7 +20,6 @@ void main() {
         },
         onCreate: (db, versi) async {
           await PembantuDatabase.buatSkemaTabel(db);
-          await PembantuDatabase.isiDataContohAwal(db);
         },
       ),
     );
@@ -31,39 +31,68 @@ void main() {
     await PembantuDatabase.resetDatabasePengujian();
   });
 
-  test('membuat skema tabel dan seeder data awal dengan benar', () async {
+  test('database baru dimulai dalam keadaan kosong 100% tanpa data dummy', () async {
     final daftarKategori = await pembantuDb.ambilSemuaKategori();
     final daftarProduk = await pembantuDb.ambilSemuaProduk();
+    final daftarRiwayat = await pembantuDb.ambilRiwayatStok();
 
-    expect(daftarKategori.length, 5);
-    expect(daftarProduk.length, 5);
-
-    final kopi = await pembantuDb.cariProdukBerdasarkanSku('VIP-KOP-001');
-    expect(kopi, isNotNull);
-    expect(kopi!.namaProduk, contains('Kopi Arabika Gayo'));
+    expect(daftarKategori, isEmpty);
+    expect(daftarProduk, isEmpty);
+    expect(daftarRiwayat, isEmpty);
   });
 
-  test('menambah produk baru dan menyimpan komponen HPP secara atomik', () async {
+  test('menambah produk tanpa kategori, menambah kategori, dan menyimpan HPP atomik', () async {
     final waktu = DateTime.now().toIso8601String();
-    final produkBaru = ProdukModel(
-      kategoriId: 1,
-      kodeSku: 'VIP-TEST-99',
-      namaProduk: 'Sambal Roa Botol',
-      deskripsi: 'Sambal khas pedas gurih',
-      satuan: 'botol',
-      stokSaatIni: 12,
-      stokMinimum: 4,
-      hargaBeliAwal: 18000,
-      hargaHpp: 18000,
-      hargaJual: 30000,
-      tampilDiKatalog: true,
-      dibuatPada: waktu,
-      diperbaruiPada: waktu,
-    );
 
-    final idProduk = await pembantuDb.tambahProduk(produkBaru);
+    // 1. Produk dapat ditambahkan walau belum ada kategori sama sekali
+    final idProduk = await pembantuDb.tambahProduk(
+      ProdukModel(
+        kategoriId: null,
+        kodeSku: 'VIP-TEST-99',
+        namaProduk: 'Sambal Roa Botol',
+        deskripsi: 'Sambal khas pedas gurih',
+        satuan: 'botol',
+        stokSaatIni: 12,
+        stokMinimum: 4,
+        hargaBeliAwal: 18000,
+        hargaHpp: 18000,
+        hargaJual: 30000,
+        tampilDiKatalog: true,
+        dibuatPada: waktu,
+        diperbaruiPada: waktu,
+      ),
+    );
     expect(idProduk, greaterThan(0));
 
+    // 2. Pengguna menambah kategori manual lalu menghapusnya -> produk tetap ada
+    final idKategori = await pembantuDb.tambahKategori(
+      KategoriModel(
+        namaKategori: 'Makanan',
+        namaIkon: 'makanan',
+        dibuatPada: waktu,
+      ),
+    );
+    final produkTersimpan = await pembantuDb.cariProdukBerdasarkanSku(
+      'VIP-TEST-99',
+    );
+    expect(produkTersimpan, isNotNull);
+
+    await pembantuDb.perbaruiProduk(
+      produkTersimpan!.salinDengan(kategoriId: idKategori),
+    );
+    var produkBerkategori = await pembantuDb.cariProdukBerdasarkanSku(
+      'VIP-TEST-99',
+    );
+    expect(produkBerkategori!.namaKategori, 'Makanan');
+
+    await pembantuDb.hapusKategori(idKategori);
+    produkBerkategori = await pembantuDb.cariProdukBerdasarkanSku(
+      'VIP-TEST-99',
+    );
+    expect(produkBerkategori, isNotNull);
+    expect(produkBerkategori!.kategoriId, isNull);
+
+    // 3. Simpan komponen HPP atomik
     await pembantuDb.simpanKomponenHppProduk(
       produkId: idProduk,
       daftarKomponen: [
@@ -80,55 +109,62 @@ void main() {
       hargaJualBaru: 35000,
     );
 
-    final produkTersimpan = await pembantuDb.cariProdukBerdasarkanSku(
+    final produkAkhir = await pembantuDb.cariProdukBerdasarkanSku(
       'VIP-TEST-99',
     );
     final komponen = await pembantuDb.ambilKomponenHppProduk(idProduk);
 
-    expect(produkTersimpan!.hargaHpp, 22000);
-    expect(produkTersimpan.hargaJual, 35000);
+    expect(produkAkhir!.hargaHpp, 22000);
+    expect(produkAkhir.hargaJual, 35000);
     expect(komponen.length, 1);
     expect(komponen.first.namaBiaya, 'Botol Kaca + Segel');
   });
 
-  test('mencatat stok masuk/keluar dan menolak stok keluar melebihi saldo', () async {
-    final kopiAwal = await pembantuDb.cariProdukBerdasarkanSku('VIP-KOP-001');
-    final stokAwal = kopiAwal!.stokSaatIni;
+  test('mencatat stok masuk/keluar, menolak stok minus, dan resetSemuaData bersih', () async {
+    final waktu = DateTime.now().toIso8601String();
+    final idKopi = await pembantuDb.tambahProduk(
+      ProdukModel(
+        kodeSku: 'VIP-KOP-001',
+        namaProduk: 'Kopi Gayo',
+        deskripsi: 'Kemasan 250g',
+        satuan: 'pcs',
+        stokSaatIni: 10,
+        stokMinimum: 3,
+        hargaBeliAwal: 40000,
+        hargaHpp: 46500,
+        hargaJual: 68000,
+        tampilDiKatalog: true,
+        dibuatPada: waktu,
+        diperbaruiPada: waktu,
+      ),
+    );
 
-    // 1. Stok masuk 5 unit
     await pembantuDb.catatMutasiStok(
-      produkId: kopiAwal.id!,
+      produkId: idKopi,
       jenisTransaksi: 'MASUK',
       jumlah: 5,
       catatan: 'Restock tes',
     );
+    var kopi = await pembantuDb.cariProdukBerdasarkanSku('VIP-KOP-001');
+    expect(kopi!.stokSaatIni, 15);
 
-    var kopiSetelahMasuk = await pembantuDb.cariProdukBerdasarkanSku(
-      'VIP-KOP-001',
-    );
-    expect(kopiSetelahMasuk!.stokSaatIni, stokAwal + 5);
-
-    // 2. Stok keluar 3 unit -> estimasi laba = (68.000 - 46.500) * 3 = 64.500
+    // Stok keluar 3 unit -> estimasi laba = (68.000 - 46.500) * 3 = 64.500
     await pembantuDb.catatMutasiStok(
-      produkId: kopiAwal.id!,
+      produkId: idKopi,
       jenisTransaksi: 'KELUAR',
       jumlah: 3,
       catatan: 'Terjual tes',
     );
+    kopi = await pembantuDb.cariProdukBerdasarkanSku('VIP-KOP-001');
+    expect(kopi!.stokSaatIni, 12);
 
-    final kopiSetelahKeluar = await pembantuDb.cariProdukBerdasarkanSku(
-      'VIP-KOP-001',
-    );
-    expect(kopiSetelahKeluar!.stokSaatIni, stokAwal + 2);
-
-    final riwayat = await pembantuDb.ambilRiwayatStok(produkId: kopiAwal.id!);
+    final riwayat = await pembantuDb.ambilRiwayatStok(produkId: idKopi);
     expect(riwayat.first.jenisTransaksi, 'KELUAR');
     expect(riwayat.first.estimasiLaba, 64500);
 
-    // 3. Stok keluar melebihi saldo harus melempar Exception dan stok tetap aman
     await expectLater(
       () => pembantuDb.catatMutasiStok(
-        produkId: kopiAwal.id!,
+        produkId: idKopi,
         jenisTransaksi: 'KELUAR',
         jumlah: 999,
         catatan: 'Melebihi stok',
@@ -136,7 +172,8 @@ void main() {
       throwsException,
     );
 
-    final kopiAkhir = await pembantuDb.cariProdukBerdasarkanSku('VIP-KOP-001');
-    expect(kopiAkhir!.stokSaatIni, stokAwal + 2);
+    await pembantuDb.resetSemuaData();
+    expect(await pembantuDb.ambilSemuaProduk(), isEmpty);
+    expect(await pembantuDb.ambilRiwayatStok(), isEmpty);
   });
 }

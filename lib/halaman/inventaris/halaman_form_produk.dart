@@ -5,12 +5,17 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as jalur;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../konfigurasi/format_rupiah.dart';
 import '../../konfigurasi/tema_aplikasi.dart';
 import '../../konfigurasi/transisi_halaman.dart';
+import '../../layanan/layanan_ekspor_csv.dart';
 import '../../layanan/layanan_inventaris.dart';
+import '../../model/komponen_hpp_model.dart';
 import '../../model/produk_model.dart';
+import '../kalkulator/halaman_kalkulator_hpp.dart';
+import 'halaman_edit_foto.dart';
 import 'halaman_scan_barcode.dart';
 
 /// Halaman formulir untuk menambah produk baru atau mengubah data produk yang sudah ada.
@@ -30,6 +35,7 @@ class HalamanFormProduk extends StatefulWidget {
 
 class _HalamanFormProdukState extends State<HalamanFormProduk> {
   final _kunciForm = GlobalKey<FormState>();
+  final _kunciQr = GlobalKey();
   final _pemilihGambar = ImagePicker();
 
   late TextEditingController _pengontrolSku;
@@ -38,14 +44,17 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
   late TextEditingController _pengontrolSatuan;
   late TextEditingController _pengontrolStok;
   late TextEditingController _pengontrolStokMinimum;
-  late TextEditingController _pengontrolHargaBeli;
-  late TextEditingController _pengontrolHargaHpp;
-  late TextEditingController _pengontrolHargaJual;
 
   int? _kategoriTerpilihId;
   String? _pathFotoLokal;
   bool _tampilDiKatalog = true;
   bool _sedangMenyimpan = false;
+
+  // Data harga yang dihitung dari halaman Kalkulator HPP & Margin
+  double? _hargaBeliAwal;
+  double? _hargaHpp;
+  double? _hargaJual;
+  List<KomponenHppModel> _daftarKomponenHpp = [];
 
   bool get _apakahModeEdit => widget.produkEdit != null;
 
@@ -54,30 +63,39 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
     super.initState();
     final produk = widget.produkEdit;
     _pengontrolSku = TextEditingController(
-      text: produk?.kodeSku ?? widget.skuAwal ?? FormatRupiah.buatKodeSkuOtomatis(),
+      text: produk?.kodeSku ?? widget.skuAwal ?? '',
     );
     _pengontrolNama = TextEditingController(text: produk?.namaProduk ?? '');
     _pengontrolDeskripsi = TextEditingController(text: produk?.deskripsi ?? '');
     _pengontrolSatuan = TextEditingController(text: produk?.satuan ?? 'pcs');
     _pengontrolStok = TextEditingController(
-      text: (produk?.stokSaatIni ?? 0).toString(),
+      text: produk != null ? produk.stokSaatIni.toString() : '',
     );
     _pengontrolStokMinimum = TextEditingController(
       text: (produk?.stokMinimum ?? 5).toString(),
-    );
-    _pengontrolHargaBeli = TextEditingController(
-      text: produk != null ? produk.hargaBeliAwal.toStringAsFixed(0) : '',
-    );
-    _pengontrolHargaHpp = TextEditingController(
-      text: produk != null ? produk.hargaHpp.toStringAsFixed(0) : '',
-    );
-    _pengontrolHargaJual = TextEditingController(
-      text: produk != null ? produk.hargaJual.toStringAsFixed(0) : '',
     );
 
     _pathFotoLokal = produk?.pathFoto;
     _tampilDiKatalog = produk?.tampilDiKatalog ?? true;
     _kategoriTerpilihId = produk?.kategoriId;
+
+    if (produk != null) {
+      _hargaBeliAwal = produk.hargaBeliAwal;
+      _hargaHpp = produk.hargaHpp;
+      _hargaJual = produk.hargaJual;
+      _muatKomponenHppAwal(produk.id!);
+    }
+  }
+
+  Future<void> _muatKomponenHppAwal(int produkId) async {
+    final komponen = await context.read<LayananInventaris>().ambilKomponenHpp(
+      produkId,
+    );
+    if (mounted) {
+      setState(() {
+        _daftarKomponenHpp = komponen;
+      });
+    }
   }
 
   @override
@@ -88,19 +106,15 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
     _pengontrolSatuan.dispose();
     _pengontrolStok.dispose();
     _pengontrolStokMinimum.dispose();
-    _pengontrolHargaBeli.dispose();
-    _pengontrolHargaHpp.dispose();
-    _pengontrolHargaJual.dispose();
     super.dispose();
   }
 
   Future<void> _pilihFotoProduk(ImageSource sumber) async {
     try {
-      // Kompres gambar langsung agar ukuran file kecil (~100-200 KB) dan tidak membebani penyimpanan
       final berkasDipilih = await _pemilihGambar.pickImage(
         source: sumber,
-        maxWidth: 800,
-        imageQuality: 80,
+        maxWidth: 1200,
+        imageQuality: 85,
       );
 
       if (berkasDipilih == null) {
@@ -114,8 +128,14 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
       final tujuanPath = jalur.join(folderDokumen.path, namaBerkas);
       final berkasTersimpan = await File(berkasDipilih.path).copy(tujuanPath);
 
+      if (!mounted) {
+        return;
+      }
+
+      // Buka editor foto agar pengguna bisa langsung memotong/memutar foto sebelum disimpan
+      final hasilEdit = await _bukaEditorFoto(berkasTersimpan.path);
       setState(() {
-        _pathFotoLokal = berkasTersimpan.path;
+        _pathFotoLokal = hasilEdit ?? berkasTersimpan.path;
       });
     } catch (kesalahan) {
       if (mounted) {
@@ -124,6 +144,18 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
         );
       }
     }
+  }
+
+  Future<String?> _bukaEditorFoto(String pathFoto) async {
+    final pathBaru = await Navigator.of(context).push<String>(
+      buatRuteTransisiHalus(HalamanEditFoto(pathFotoAsli: pathFoto)),
+    );
+    if (pathBaru != null && pathBaru.isNotEmpty && mounted) {
+      setState(() {
+        _pathFotoLokal = pathBaru;
+      });
+    }
+    return pathBaru;
   }
 
   void _tampilkanPilihanSumberFoto() {
@@ -149,6 +181,15 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                 _pilihFotoProduk(ImageSource.camera);
               },
             ),
+            if (_pathFotoLokal != null && File(_pathFotoLokal!).existsSync())
+              ListTile(
+                leading: const Icon(Icons.crop_rotate),
+                title: const Text('Edit / Potong Foto Saat Ini'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _bukaEditorFoto(_pathFotoLokal!);
+                },
+              ),
             if (_pathFotoLokal != null)
               ListTile(
                 leading: const Icon(
@@ -174,7 +215,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
     final hasilScan = await Navigator.of(context).push<String>(
       buatRuteTransisiHalus(
         const HalamanScanBarcode(
-          judulHalaman: 'Scan Barcode untuk SKU',
+          judulHalaman: 'Scan Barcode / QR untuk SKU',
         ),
       ),
     );
@@ -183,6 +224,26 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
       setState(() {
         _pengontrolSku.text = hasilScan;
       });
+    }
+  }
+
+  Future<void> _bagikanGambarQr() async {
+    final kodeSku = _pengontrolSku.text.trim();
+    if (kodeSku.isEmpty) {
+      return;
+    }
+    try {
+      await LayananEksporCsv.bagikanGambarWidgetQr(
+        kunciWidgetQr: _kunciQr,
+        kodeSku: kodeSku,
+        namaProduk: _pengontrolNama.text,
+      );
+    } catch (kesalahan) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membagikan QR: $kesalahan')),
+        );
+      }
     }
   }
 
@@ -200,6 +261,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
             children: [
               TextField(
                 controller: pengontrolNamaKategori,
+                autofocus: true,
                 decoration: const InputDecoration(
                   labelText: 'Nama Kategori',
                   hintText: 'Misal: Elektronik / Kosmetik',
@@ -252,6 +314,29 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
         _kategoriTerpilihId = idBaru;
       });
     }
+    pengontrolNamaKategori.dispose();
+  }
+
+  Future<void> _bukaKalkulatorHarga() async {
+    final hasilKalkulator =
+        await Navigator.of(context).push<HasilInputKalkulator>(
+          buatRuteTransisiHalus(
+            HalamanKalkulatorHpp(
+              hargaBeliAwal: _hargaBeliAwal,
+              hargaJualAwal: _hargaJual,
+              daftarKomponenAwal: _daftarKomponenHpp,
+            ),
+          ),
+        );
+
+    if (hasilKalkulator != null && mounted) {
+      setState(() {
+        _hargaBeliAwal = hasilKalkulator.hargaBeliAwal;
+        _hargaHpp = hasilKalkulator.hargaHpp;
+        _hargaJual = hasilKalkulator.hargaJual;
+        _daftarKomponenHpp = hasilKalkulator.daftarKomponen;
+      });
+    }
   }
 
   Future<void> _simpanProduk() async {
@@ -259,17 +344,21 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
       return;
     }
 
-    final layanan = context.read<LayananInventaris>();
-    final kategoriId = _kategoriTerpilihId ??
-        (layanan.daftarKategori.isNotEmpty
-            ? layanan.daftarKategori.first.id!
-            : 1);
+    if (_hargaJual == null || _hargaJual! <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Silakan hitung harga produk melalui Kalkulator HPP terlebih dahulu.',
+          ),
+        ),
+      );
+      return;
+    }
 
-    final hargaBeli = double.tryParse(_pengontrolHargaBeli.text.trim()) ?? 0;
-    final hargaHppInput = double.tryParse(_pengontrolHargaHpp.text.trim());
-    // Jika HPP dikosongkan, gunakan harga beli awal sebagai HPP dasar
-    final hargaHppFinal = hargaHppInput ?? hargaBeli;
-    final hargaJual = double.tryParse(_pengontrolHargaJual.text.trim()) ?? 0;
+    final layanan = context.read<LayananInventaris>();
+    final hargaBeli = _hargaBeliAwal ?? 0;
+    final hargaHppFinal = _hargaHpp ?? hargaBeli;
+    final hargaJual = _hargaJual!;
 
     setState(() => _sedangMenyimpan = true);
 
@@ -277,7 +366,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
       final waktuSekarang = DateTime.now().toIso8601String();
       final produkData = ProdukModel(
         id: widget.produkEdit?.id,
-        kategoriId: kategoriId,
+        kategoriId: _kategoriTerpilihId,
         kodeSku: _pengontrolSku.text.trim(),
         namaProduk: _pengontrolNama.text.trim(),
         deskripsi: _pengontrolDeskripsi.text.trim(),
@@ -295,10 +384,22 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
         diperbaruiPada: waktuSekarang,
       );
 
+      final int idProdukDisimpan;
       if (_apakahModeEdit) {
         await layanan.perbaruiProduk(produkData);
+        idProdukDisimpan = produkData.id!;
       } else {
-        await layanan.tambahProduk(produkData);
+        idProdukDisimpan = await layanan.tambahProduk(produkData);
+      }
+
+      if (_daftarKomponenHpp.isNotEmpty || _apakahModeEdit) {
+        await layanan.simpanHasilKalkulatorKeProduk(
+          produkId: idProdukDisimpan,
+          daftarKomponen: _daftarKomponenHpp,
+          hargaBeliAwal: hargaBeli,
+          hargaHppBaru: hargaHppFinal,
+          hargaJualBaru: hargaJual,
+        );
       }
 
       if (mounted) {
@@ -320,12 +421,15 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
   @override
   Widget build(BuildContext context) {
     final daftarKategori = context.watch<LayananInventaris>().daftarKategori;
-    final kategoriAktifId = _kategoriTerpilihId ??
-        (daftarKategori.isNotEmpty ? daftarKategori.first.id : null);
+    // Pastikan kategori terpilih masih valid jika kategori sebelumnya dihapus
+    final kategoriMasihAda = _kategoriTerpilihId != null &&
+        daftarKategori.any((k) => k.id == _kategoriTerpilihId);
+    final nilaiDropdownKategori = kategoriMasihAda ? _kategoriTerpilihId : null;
 
-    final nilaiHpp = double.tryParse(_pengontrolHargaHpp.text.trim()) ??
-        (double.tryParse(_pengontrolHargaBeli.text.trim()) ?? 0);
-    final nilaiJual = double.tryParse(_pengontrolHargaJual.text.trim()) ?? 0;
+    final nilaiModal = _hargaBeliAwal ?? 0;
+    final nilaiHpp = _hargaHpp ?? nilaiModal;
+    final nilaiJual = _hargaJual ?? 0;
+    final sudahAdaHarga = nilaiJual > 0;
     final estimasiLaba = nilaiJual - nilaiHpp;
     final estimasiMargin =
         nilaiJual > 0 ? (estimasiLaba / nilaiJual) * 100 : 0.0;
@@ -333,6 +437,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
     final adaFoto = _pathFotoLokal != null &&
         _pathFotoLokal!.isNotEmpty &&
         File(_pathFotoLokal!).existsSync();
+    final kodeSkuSaatIni = _pengontrolSku.text.trim();
 
     return Scaffold(
       appBar: AppBar(
@@ -343,12 +448,12 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            // Pemilih foto lokal produk
+            // Pemilih dan editor foto lokal produk
             InkWell(
               onTap: _tampilkanPilihanSumberFoto,
               borderRadius: BorderRadius.circular(16),
               child: Container(
-                height: 168,
+                height: 184,
                 decoration: BoxDecoration(
                   color: TemaAplikasi.permukaanKartu,
                   borderRadius: BorderRadius.circular(16),
@@ -364,23 +469,61 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                             Positioned(
                               right: 10,
                               bottom: 10,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.65),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Text(
-                                  'Ubah Foto',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                              child: Row(
+                                children: [
+                                  GestureDetector(
+                                    onTap: () => _bukaEditorFoto(_pathFotoLokal!),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: TemaAplikasi.navyMerek
+                                            .withValues(alpha: 0.88),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.crop_rotate,
+                                            size: 14,
+                                            color: Colors.white,
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Edit Foto',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.65),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Text(
+                                      'Ganti',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -392,11 +535,11 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                           Icon(
                             Icons.add_a_photo_outlined,
                             size: 34,
-                            color: TemaAplikasi.primerHijau,
+                            color: TemaAplikasi.navyMerek,
                           ),
                           SizedBox(height: 8),
                           Text(
-                            'Tambah Foto Produk (Opsional)',
+                            'Tambah & Edit Foto Produk (Opsional)',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               color: TemaAplikasi.teksUtama,
@@ -404,7 +547,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Disimpan lokal & dikompres otomatis agar ringan',
+                            'Bisa potong, putar, & simpan lokal 100% offline',
                             style: TextStyle(
                               fontSize: 12,
                               color: TemaAplikasi.teksRedup,
@@ -416,20 +559,21 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
             ),
             const SizedBox(height: 16),
 
-            // Input Kode SKU dengan tombol Scan Barcode & Buat Otomatis
+            // Input Kode SKU + tombol Scan Barcode Kamera
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: TextFormField(
                     controller: _pengontrolSku,
+                    onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'Kode SKU / Barcode *',
-                      hintText: 'Contoh: VIP-001 atau scan kemasan',
+                      hintText: 'Ketik, scan kemasan, atau buat QR otomatis',
                     ),
                     validator: (nilai) {
                       if (nilai == null || nilai.trim().isEmpty) {
-                        return 'Kode SKU wajib diisi';
+                        return 'Kode SKU wajib diisi atau dibuat otomatis';
                       }
                       return null;
                     },
@@ -438,7 +582,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
                   onPressed: _pindaiBarcodeKeSku,
-                  tooltip: 'Scan Barcode Kamera',
+                  tooltip: 'Scan Barcode / QR Kamera',
                   style: IconButton.styleFrom(
                     minimumSize: const Size(48, 52),
                     shape: RoundedRectangleBorder(
@@ -447,31 +591,138 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                   ),
                   icon: const Icon(Icons.qr_code_scanner),
                 ),
-                const SizedBox(width: 6),
-                IconButton.outlined(
-                  onPressed: () {
-                    setState(() {
-                      _pengontrolSku.text = FormatRupiah.buatKodeSkuOtomatis();
-                    });
-                  },
-                  tooltip: 'Buat SKU Otomatis',
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(48, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                ),
               ],
+            ),
+            const SizedBox(height: 10),
+
+            // Tombol Generate Kode & QR Otomatis + Pratinjau QR Langsung
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: TemaAplikasi.permukaanKartu,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: TemaAplikasi.garisBatas),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'QR Code Produk (Offline)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                                color: TemaAplikasi.teksUtama,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Buat kode & gambar QR otomatis untuk ditempel di barang.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: TemaAplikasi.teksRedup,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _pengontrolSku.text =
+                                FormatRupiah.buatKodeSkuOtomatis();
+                          });
+                        },
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        icon: const Icon(Icons.qr_code_2, size: 18),
+                        label: const Text('Generate QR'),
+                      ),
+                    ],
+                  ),
+                  if (kodeSkuSaatIni.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        RepaintBoundary(
+                          key: _kunciQr,
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: TemaAplikasi.garisBatas),
+                            ),
+                            child: QrImageView(
+                              data: kodeSkuSaatIni,
+                              version: QrVersions.auto,
+                              size: 92,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                kodeSkuSaatIni,
+                                style: TemaAplikasi.gayaAngka(
+                                  ukuran: 14,
+                                  tebal: FontWeight.w700,
+                                  warna: TemaAplikasi.navyMerek,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'QR aktif otomatis mengikuti kode SKU di atas.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: TemaAplikasi.teksRedup,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                onPressed: _bagikanGambarQr,
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.share_outlined, size: 16),
+                                label: const Text('Bagikan / Simpan QR'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
             const SizedBox(height: 12),
 
             TextFormField(
               controller: _pengontrolNama,
+              onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'Nama Produk *',
-                hintText: 'Misal: Kopi Arabika Gayo 250g',
+                hintText: 'Masukkan nama barang',
               ),
               validator: (nilai) {
                 if (nilai == null || nilai.trim().isEmpty) {
@@ -482,22 +733,27 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
             ),
             const SizedBox(height: 12),
 
-            // Dropdown Kategori + tombol tambah kategori baru
+            // Dropdown Kategori (opsional) + tombol tambah kategori baru
             Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: kategoriAktifId,
+                  child: DropdownButtonFormField<int?>(
+                    initialValue: nilaiDropdownKategori,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Kategori *'),
-                    items: daftarKategori
-                        .map(
-                          (kategori) => DropdownMenuItem<int>(
-                            value: kategori.id,
-                            child: Text(kategori.namaKategori),
-                          ),
-                        )
-                        .toList(),
+                    decoration: const InputDecoration(
+                      labelText: 'Kategori / Filter (Opsional)',
+                    ),
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text('Tanpa Kategori'),
+                      ),
+                      for (final kategori in daftarKategori)
+                        DropdownMenuItem<int?>(
+                          value: kategori.id,
+                          child: Text(kategori.namaKategori),
+                        ),
+                    ],
                     onChanged: (nilai) {
                       setState(() => _kategoriTerpilihId = nilai);
                     },
@@ -524,7 +780,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Deskripsi Produk (tampil di Katalog)',
-                hintText: 'Keterangan singkat ukuran, rasa, atau bahan produk',
+                hintText: 'Keterangan singkat ukuran, varian, atau bahan produk',
               ),
             ),
             const SizedBox(height: 12),
@@ -539,8 +795,9 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                     decoration: InputDecoration(
                       labelText:
                           _apakahModeEdit ? 'Stok Saat Ini' : 'Stok Awal *',
+                      hintText: '0',
                       helperText: _apakahModeEdit
-                          ? 'Ubah lewat menu mutasi stok'
+                          ? 'Ubah lewat mutasi stok'
                           : null,
                     ),
                     validator: (nilai) {
@@ -558,7 +815,7 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
                     controller: _pengontrolStokMinimum,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Batas Stok Minimum',
+                      labelText: 'Stok Minimum',
                     ),
                     validator: (nilai) {
                       final angka = int.tryParse((nilai ?? '').trim());
@@ -583,100 +840,124 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
             ),
             const SizedBox(height: 12),
 
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _pengontrolHargaBeli,
-                    keyboardType: TextInputType.number,
-                    onChanged: (nilai) {
-                      // Isi otomatis HPP jika sebelumnya masih kosong pada mode tambah
-                      if (!_apakahModeEdit &&
-                          _pengontrolHargaHpp.text.trim().isEmpty) {
-                        setState(() {});
-                      } else {
-                        setState(() {});
-                      }
-                    },
-                    decoration: const InputDecoration(
-                      labelText: 'Harga Modal / Beli *',
-                      prefixText: 'Rp ',
-                    ),
-                    validator: (nilai) {
-                      final angka = double.tryParse((nilai ?? '').trim());
-                      if (angka == null || angka < 0) {
-                        return 'Isi nominal valid';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _pengontrolHargaHpp,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Total HPP (Opsional)',
-                      prefixText: 'Rp ',
-                      helperText: 'Kosongkan = modal awal',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            TextFormField(
-              controller: _pengontrolHargaJual,
-              keyboardType: TextInputType.number,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Harga Jual ke Pelanggan *',
-                prefixText: 'Rp ',
-              ),
-              validator: (nilai) {
-                final angka = double.tryParse((nilai ?? '').trim());
-                if (angka == null || angka <= 0) {
-                  return 'Harga jual harus lebih dari 0';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-
-            // Pratinjau margin langsung saat mengisi harga
+            // Bagian Harga & Margin Produk melalui Kalkulator HPP
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: estimasiLaba >= 0
-                    ? TemaAplikasi.hijauLembut
-                    : TemaAplikasi.merahLembut,
-                borderRadius: BorderRadius.circular(12),
+                color: TemaAplikasi.permukaanKartu,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: TemaAplikasi.garisBatas),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Estimasi Laba / Unit',
+                  const Text(
+                    'Harga & Margin Produk *',
                     style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: estimasiLaba >= 0
-                          ? TemaAplikasi.primerHijau
-                          : TemaAplikasi.bahayaMerah,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: TemaAplikasi.teksUtama,
                     ),
                   ),
-                  Text(
-                    '${FormatRupiah.formatNominal(estimasiLaba)} (${FormatRupiah.formatPersen(estimasiMargin)})',
-                    style: TemaAplikasi.gayaAngka(
-                      ukuran: 14,
-                      tebal: FontWeight.w800,
-                      warna: estimasiLaba >= 0
-                          ? TemaAplikasi.primerHijau
-                          : TemaAplikasi.bahayaMerah,
+                  const SizedBox(height: 6),
+                  if (!sudahAdaHarga) ...[
+                    const Text(
+                      'Hitung harga modal, biaya tambahan, dan persentase margin lewat Kalkulator HPP untuk mengisi harga jual otomatis.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: TemaAplikasi.teksRedup,
+                        height: 1.4,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: _bukaKalkulatorHarga,
+                      icon: const Icon(Icons.calculate_outlined),
+                      label: const Text('Hitung Harga di Kalkulator HPP'),
+                    ),
+                  ] else ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Harga Jual ke Pelanggan',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: TemaAplikasi.teksSekunder,
+                          ),
+                        ),
+                        Text(
+                          FormatRupiah.formatNominal(nilaiJual),
+                          style: TemaAplikasi.gayaAngka(
+                            ukuran: 18,
+                            tebal: FontWeight.w800,
+                            warna: TemaAplikasi.navyMerek,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Modal Awal / Total HPP',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: TemaAplikasi.teksRedup,
+                          ),
+                        ),
+                        Text(
+                          '${FormatRupiah.formatNominal(nilaiModal)} / ${FormatRupiah.formatNominal(nilaiHpp)}',
+                          style: TemaAplikasi.gayaAngka(
+                            ukuran: 13,
+                            tebal: FontWeight.w600,
+                            warna: TemaAplikasi.teksSekunder,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: estimasiLaba >= 0
+                            ? TemaAplikasi.hijauLembut
+                            : TemaAplikasi.merahLembut,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Estimasi Laba / Unit',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: estimasiLaba >= 0
+                                  ? TemaAplikasi.primerHijau
+                                  : TemaAplikasi.bahayaMerah,
+                            ),
+                          ),
+                          Text(
+                            '${FormatRupiah.formatNominal(estimasiLaba)} (${FormatRupiah.formatPersen(estimasiMargin)})',
+                            style: TemaAplikasi.gayaAngka(
+                              ukuran: 13.5,
+                              tebal: FontWeight.w800,
+                              warna: estimasiLaba >= 0
+                                  ? TemaAplikasi.primerHijau
+                                  : TemaAplikasi.bahayaMerah,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _bukaKalkulatorHarga,
+                      icon: const Icon(Icons.calculate_outlined),
+                      label: const Text('Hitung Ulang di Kalkulator'),
+                    ),
+                  ],
                 ],
               ),
             ),

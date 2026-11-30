@@ -47,8 +47,8 @@ class PembantuDatabase {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: (db, versi) async {
+        // Memulai aplikasi dalam kondisi bersih 100% tanpa data bawaan
         await buatSkemaTabel(db);
-        await isiDataContohAwal(db);
       },
     );
   }
@@ -67,7 +67,7 @@ class PembantuDatabase {
     await db.execute('''
       CREATE TABLE produk (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        kategori_id INTEGER NOT NULL,
+        kategori_id INTEGER,
         kode_sku TEXT NOT NULL UNIQUE,
         nama_produk TEXT NOT NULL,
         deskripsi TEXT NOT NULL DEFAULT '',
@@ -81,7 +81,7 @@ class PembantuDatabase {
         tampil_di_katalog INTEGER NOT NULL DEFAULT 1,
         dibuat_pada TEXT NOT NULL,
         diperbarui_pada TEXT NOT NULL,
-        FOREIGN KEY (kategori_id) REFERENCES kategori (id) ON DELETE RESTRICT
+        FOREIGN KEY (kategori_id) REFERENCES kategori (id) ON DELETE SET NULL
       )
     ''');
 
@@ -121,185 +121,6 @@ class PembantuDatabase {
     );
   }
 
-  /// Mengisi data kategori, produk UMKM, komponen HPP, dan riwayat awal untuk demo pertama kali.
-  static Future<void> isiDataContohAwal(Database db) async {
-    final waktuSekarang = DateTime.now().toIso8601String();
-    final waktuKemarin = DateTime.now()
-        .subtract(const Duration(days: 1))
-        .toIso8601String();
-
-    // 1. Data kategori awal
-    final idMakanan = await db.insert('kategori', {
-      'nama_kategori': 'Makanan & Camilan',
-      'nama_ikon': 'makanan',
-      'dibuat_pada': waktuSekarang,
-    });
-    final idMinuman = await db.insert('kategori', {
-      'nama_kategori': 'Minuman',
-      'nama_ikon': 'minuman',
-      'dibuat_pada': waktuSekarang,
-    });
-    final idFashion = await db.insert('kategori', {
-      'nama_kategori': 'Fashion & Aksesoris',
-      'nama_ikon': 'fashion',
-      'dibuat_pada': waktuSekarang,
-    });
-    final idKerajinan = await db.insert('kategori', {
-      'nama_kategori': 'Kerajinan',
-      'nama_ikon': 'kerajinan',
-      'dibuat_pada': waktuSekarang,
-    });
-    await db.insert('kategori', {
-      'nama_kategori': 'Kebutuhan Harian',
-      'nama_ikon': 'lainnya',
-      'dibuat_pada': waktuSekarang,
-    });
-
-    // 2. Data produk UMKM contoh
-    final idKopi = await db.insert('produk', {
-      'kategori_id': idMinuman,
-      'kode_sku': 'VIP-KOP-001',
-      'nama_produk': 'Kopi Arabika Gayo 250g',
-      'deskripsi': 'Biji kopi Arabika sangrai medium dengan aroma cokelat dan karamel.',
-      'satuan': 'bungkus',
-      'stok_saat_ini': 24,
-      'stok_minimum': 8,
-      'harga_beli_awal': 42000.0,
-      'harga_hpp': 46500.0,
-      'harga_jual': 68000.0,
-      'path_foto': null,
-      'tampil_di_katalog': 1,
-      'dibuat_pada': waktuKemarin,
-      'diperbarui_pada': waktuSekarang,
-    });
-
-    final idKeripik = await db.insert('produk', {
-      'kategori_id': idMakanan,
-      'kode_sku': 'VIP-KRP-002',
-      'nama_produk': 'Keripik Pisang Cokelat Lumer',
-      'deskripsi': 'Keripik pisang kepok renyah berbalut cokelat hitam premium.',
-      'satuan': 'toples',
-      'stok_saat_ini': 4,
-      'stok_minimum': 10,
-      'harga_beli_awal': 12500.0,
-      'harga_hpp': 15000.0,
-      'harga_jual': 24000.0,
-      'path_foto': null,
-      'tampil_di_katalog': 1,
-      'dibuat_pada': waktuKemarin,
-      'diperbarui_pada': waktuSekarang,
-    });
-
-    await db.insert('produk', {
-      'kategori_id': idFashion,
-      'kode_sku': 'VIP-TOT-003',
-      'nama_produk': 'Tote Bag Kanvas Tebal',
-      'deskripsi': 'Tas jinjing kanvas marsoto ukuran 35x40 cm dengan resleting.',
-      'satuan': 'pcs',
-      'stok_saat_ini': 16,
-      'stok_minimum': 5,
-      'harga_beli_awal': 28000.0,
-      'harga_hpp': 31500.0,
-      'harga_jual': 49000.0,
-      'path_foto': null,
-      'tampil_di_katalog': 1,
-      'dibuat_pada': waktuKemarin,
-      'diperbarui_pada': waktuSekarang,
-    });
-
-    await db.insert('produk', {
-      'kategori_id': idKerajinan,
-      'kode_sku': 'VIP-LIL-004',
-      'nama_produk': 'Lilin Aromaterapi Lavender',
-      'deskripsi': 'Lilin kedelai alami ukuran 120ml untuk relaksasi ruangan.',
-      'satuan': 'gelas',
-      'stok_saat_ini': 3,
-      'stok_minimum': 6,
-      'harga_beli_awal': 22000.0,
-      'harga_hpp': 26000.0,
-      'harga_jual': 42000.0,
-      'path_foto': null,
-      'tampil_di_katalog': 1,
-      'dibuat_pada': waktuKemarin,
-      'diperbarui_pada': waktuSekarang,
-    });
-
-    await db.insert('produk', {
-      'kategori_id': idMinuman,
-      'kode_sku': 'VIP-MTC-005',
-      'nama_produk': 'Bubuk Matcha Latte 100g',
-      'deskripsi': 'Bubuk teh hijau Jepang siap seduh tanpa pemanis tambahan.',
-      'satuan': 'pouch',
-      'stok_saat_ini': 18,
-      'stok_minimum': 5,
-      'harga_beli_awal': 32000.0,
-      'harga_hpp': 35000.0,
-      'harga_jual': 55000.0,
-      'path_foto': null,
-      'tampil_di_katalog': 1,
-      'dibuat_pada': waktuKemarin,
-      'diperbarui_pada': waktuSekarang,
-    });
-
-    // 3. Contoh rincian komponen HPP untuk produk Kopi & Keripik
-    await db.insert('komponen_hpp', {
-      'produk_id': idKopi,
-      'nama_biaya': 'Kemasan Valve + Zipper',
-      'jenis_biaya': 'VARIABEL',
-      'nominal': 3000.0,
-      'dibuat_pada': waktuKemarin,
-    });
-    await db.insert('komponen_hpp', {
-      'produk_id': idKopi,
-      'nama_biaya': 'Stiker Label Anti Air',
-      'jenis_biaya': 'VARIABEL',
-      'nominal': 1500.0,
-      'dibuat_pada': waktuKemarin,
-    });
-    await db.insert('komponen_hpp', {
-      'produk_id': idKeripik,
-      'nama_biaya': 'Toples Silinder + Segel',
-      'jenis_biaya': 'VARIABEL',
-      'nominal': 2500.0,
-      'dibuat_pada': waktuKemarin,
-    });
-
-    // 4. Contoh riwayat mutasi stok awal
-    await db.insert('riwayat_stok', {
-      'produk_id': idKopi,
-      'jenis_transaksi': 'MASUK',
-      'jumlah': 30,
-      'harga_satuan_saat_itu': 68000.0,
-      'hpp_saat_itu': 46500.0,
-      'total_nilai': 1395000.0,
-      'estimasi_laba': 0.0,
-      'catatan': 'Stok awal masuk dari roastery',
-      'tanggal_transaksi': waktuKemarin,
-    });
-    await db.insert('riwayat_stok', {
-      'produk_id': idKopi,
-      'jenis_transaksi': 'KELUAR',
-      'jumlah': 6,
-      'harga_satuan_saat_itu': 68000.0,
-      'hpp_saat_itu': 46500.0,
-      'total_nilai': 408000.0,
-      'estimasi_laba': 129000.0,
-      'catatan': 'Penjualan pelanggan tetap',
-      'tanggal_transaksi': waktuSekarang,
-    });
-    await db.insert('riwayat_stok', {
-      'produk_id': idKeripik,
-      'jenis_transaksi': 'KELUAR',
-      'jumlah': 8,
-      'harga_satuan_saat_itu': 24000.0,
-      'hpp_saat_itu': 15000.0,
-      'total_nilai': 192000.0,
-      'estimasi_laba': 72000.0,
-      'catatan': 'Pesanan paket camilan sore',
-      'tanggal_transaksi': waktuSekarang,
-    });
-  }
-
   // ==================== OPERASI KATEGORI ====================
 
   /// Mengambil seluruh kategori diurutkan berdasarkan nama.
@@ -315,15 +136,32 @@ class PembantuDatabase {
     return db.insert('kategori', kategori.keMap());
   }
 
+  /// Menghapus kategori berdasarkan ID (produk terkait otomatis menjadi tanpa kategori).
+  Future<int> hapusKategori(int id) async {
+    final db = await database;
+    return db.delete('kategori', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Menghapus seluruh data lokal agar aplikasi kembali bersih seperti baru dipasang.
+  Future<void> resetSemuaData() async {
+    final db = await database;
+    await db.transaction((transaksi) async {
+      await transaksi.delete('riwayat_stok');
+      await transaksi.delete('komponen_hpp');
+      await transaksi.delete('produk');
+      await transaksi.delete('kategori');
+    });
+  }
+
   // ==================== OPERASI PRODUK ====================
 
-  /// Mengambil seluruh daftar produk beserta nama kategorinya.
+  /// Mengambil seluruh daftar produk beserta nama kategorinya (jika ada).
   Future<List<ProdukModel>> ambilSemuaProduk() async {
     final db = await database;
     final hasil = await db.rawQuery('''
       SELECT produk.*, kategori.nama_kategori
       FROM produk
-      INNER JOIN kategori ON kategori.id = produk.kategori_id
+      LEFT JOIN kategori ON kategori.id = produk.kategori_id
       ORDER BY produk.diperbarui_pada DESC, produk.id DESC
     ''');
     return hasil.map((peta) => ProdukModel.dariMap(peta)).toList();
@@ -336,7 +174,7 @@ class PembantuDatabase {
       '''
       SELECT produk.*, kategori.nama_kategori
       FROM produk
-      INNER JOIN kategori ON kategori.id = produk.kategori_id
+      LEFT JOIN kategori ON kategori.id = produk.kategori_id
       WHERE LOWER(produk.kode_sku) = LOWER(?)
       LIMIT 1
       ''',
