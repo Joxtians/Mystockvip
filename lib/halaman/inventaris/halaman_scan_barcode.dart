@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -16,14 +18,46 @@ class HalamanScanBarcode extends StatefulWidget {
   State<HalamanScanBarcode> createState() => _HalamanScanBarcodeState();
 }
 
-class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
+class _HalamanScanBarcodeState extends State<HalamanScanBarcode>
+    with WidgetsBindingObserver {
   final MobileScannerController _pengontrolKamera = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
   bool _sudahTerdeteksi = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState statusAplikasi) {
+    // Jangan ganggu proses inisialisasi awal (termasuk saat dialog izin OS tampil)
+    if (!_pengontrolKamera.value.hasCameraPermission || _sudahTerdeteksi) {
+      return;
+    }
+
+    switch (statusAplikasi) {
+      case AppLifecycleState.inactive:
+        if (_pengontrolKamera.value.isRunning) {
+          unawaited(_pengontrolKamera.stop());
+        }
+      case AppLifecycleState.resumed:
+        if (!_pengontrolKamera.value.isRunning &&
+            !_pengontrolKamera.value.isStarting) {
+          unawaited(_pengontrolKamera.start());
+        }
+      case AppLifecycleState.detached:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        return;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pengontrolKamera.dispose();
     super.dispose();
   }
@@ -37,9 +71,42 @@ class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
       final nilaiMentah = kode.rawValue?.trim();
       if (nilaiMentah != null && nilaiMentah.isNotEmpty) {
         _sudahTerdeteksi = true;
+        unawaited(_pengontrolKamera.stop());
         Navigator.of(context).pop(nilaiMentah);
         return;
       }
+    }
+  }
+
+  Future<void> _mulaiUlangKamera() async {
+    if (_sudahTerdeteksi || _pengontrolKamera.value.isStarting) {
+      return;
+    }
+
+    if (_pengontrolKamera.value.isRunning) {
+      await _pengontrolKamera.stop();
+    }
+
+    if (mounted) {
+      await _pengontrolKamera.start();
+    }
+  }
+
+  String _pesanKesalahanKamera(MobileScannerException kesalahan) {
+    switch (kesalahan.errorCode) {
+      case MobileScannerErrorCode.permissionDenied:
+        return 'Izin kamera belum diberikan. '
+            'Aktifkan izin kamera di Pengaturan HP lalu tekan Coba Lagi.';
+      case MobileScannerErrorCode.unsupported:
+        return 'Perangkat ini tidak memiliki kamera yang dapat digunakan untuk memindai.';
+      case MobileScannerErrorCode.controllerAlreadyInitialized:
+      case MobileScannerErrorCode.controllerDisposed:
+      case MobileScannerErrorCode.controllerUninitialized:
+      case MobileScannerErrorCode.controllerInitializing:
+      case MobileScannerErrorCode.controllerNotAttached:
+      case MobileScannerErrorCode.genericError:
+        return 'Kamera tidak dapat diakses (${kesalahan.errorCode.name}). '
+            'Pastikan tidak ada aplikasi lain yang memakai kamera lalu coba lagi.';
     }
   }
 
@@ -85,6 +152,7 @@ class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
 
     if (kodeManual != null && kodeManual.isNotEmpty && mounted) {
       _sudahTerdeteksi = true;
+      unawaited(_pengontrolKamera.stop());
       Navigator.of(context).pop(kodeManual);
     }
   }
@@ -104,13 +172,24 @@ class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
           ValueListenableBuilder<MobileScannerState>(
             valueListenable: _pengontrolKamera,
             builder: (context, status, _) {
+              final bisaNyalakanSenter =
+                  status.isRunning &&
+                  status.torchState != TorchState.unavailable &&
+                  status.error == null;
               final lampuNyala = status.torchState == TorchState.on;
+
               return IconButton(
-                onPressed: () => _pengontrolKamera.toggleTorch(),
+                onPressed: bisaNyalakanSenter
+                    ? () => _pengontrolKamera.toggleTorch()
+                    : null,
                 tooltip: 'Lampu Senter',
                 icon: Icon(
                   lampuNyala ? Icons.flash_on : Icons.flash_off,
-                  color: lampuNyala ? TemaAplikasi.peringatanAmber : Colors.white,
+                  color: bisaNyalakanSenter
+                      ? (lampuNyala
+                            ? TemaAplikasi.peringatanAmber
+                            : Colors.white)
+                      : Colors.white38,
                 ),
               );
             },
@@ -122,10 +201,28 @@ class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
           MobileScanner(
             controller: _pengontrolKamera,
             onDetect: _tanganiHasilPindai,
-            errorBuilder: (context, kesalahan, _) {
+            // Bingkai bidik hanya tampil saat pratinjau kamera aktif
+            overlayBuilder: (context, _) {
+              return Center(
+                child: Container(
+                  width: 250,
+                  height: 250,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: TemaAplikasi.hijauLembut,
+                      width: 2.5,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              );
+            },
+            errorBuilder: (context, kesalahan) {
+              final detailKesalahan = kesalahan.errorDetails?.message?.trim();
+
               return Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 160),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -136,30 +233,41 @@ class _HalamanScanBarcodeState extends State<HalamanScanBarcode> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Kamera tidak dapat diakses (${kesalahan.errorCode.name}). '
-                        'Pastikan izin kamera sudah diaktifkan.',
+                        _pesanKesalahanKamera(kesalahan),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white70),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          height: 1.4,
+                        ),
+                      ),
+                      if (detailKesalahan != null &&
+                          detailKesalahan.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          detailKesalahan,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _mulaiUlangKamera,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: TemaAplikasi.hijauLembut,
+                          foregroundColor: TemaAplikasi.primerHijau,
+                        ),
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Coba Lagi'),
                       ),
                     ],
                   ),
                 ),
               );
             },
-          ),
-          // Bingkai bidik di tengah layar agar pengguna mudah mengarahkan barcode
-          Center(
-            child: Container(
-              width: 250,
-              height: 250,
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: TemaAplikasi.hijauLembut,
-                  width: 2.5,
-                ),
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
           ),
           Positioned(
             left: 24,
