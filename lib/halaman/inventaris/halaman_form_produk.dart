@@ -16,6 +16,7 @@ import '../../model/komponen_hpp_model.dart';
 import '../../model/produk_model.dart';
 import '../kalkulator/halaman_kalkulator_hpp.dart';
 import 'halaman_edit_foto.dart';
+import 'halaman_mutasi_stok_qr.dart';
 import 'halaman_scan_barcode.dart';
 
 /// Halaman formulir untuk menambah produk baru atau mengubah data produk yang sudah ada.
@@ -220,7 +221,54 @@ class _HalamanFormProdukState extends State<HalamanFormProduk> {
       ),
     );
 
-    if (hasilScan != null && hasilScan.isNotEmpty) {
+    if (hasilScan == null || hasilScan.isEmpty || !mounted) {
+      return;
+    }
+
+    // Jika sedang tambah produk baru dan SKU sudah terdaftar, tawarkan langsung terima stok masuk
+    if (!_apakahModeEdit) {
+      final layanan = context.read<LayananInventaris>();
+      final produkTerdaftar = await layanan.cariProdukLewatSku(hasilScan);
+
+      if (produkTerdaftar != null && mounted) {
+        final lanjutTerimaStok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Produk Sudah Terdaftar'),
+            content: Text(
+              'Kode "$hasilScan" sudah dimiliki oleh "${produkTerdaftar.namaProduk}" '
+              '(stok saat ini: ${produkTerdaftar.stokSaatIni} ${produkTerdaftar.satuan}). '
+              'Ingin langsung menerima stok masuk?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Terima Stok Masuk'),
+              ),
+            ],
+          ),
+        );
+
+        if (lanjutTerimaStok == true && mounted) {
+          await Navigator.of(context).pushReplacement(
+            buatRuteTransisiHalus(
+              HalamanMutasiStokQr(
+                produkId: produkTerdaftar.id!,
+                jenisTransaksi: 'MASUK',
+              ),
+            ),
+          );
+          return;
+        }
+        return;
+      }
+    }
+
+    if (mounted) {
       setState(() {
         _pengontrolSku.text = hasilScan;
       });

@@ -9,6 +9,7 @@ import '../../model/kategori_model.dart';
 import '../../widget/kartu_produk.dart';
 import 'halaman_detail_produk.dart';
 import 'halaman_form_produk.dart';
+import 'halaman_mutasi_stok_qr.dart';
 import 'halaman_scan_barcode.dart';
 
 /// Halaman daftar inventaris lengkap dengan pencarian, filter manual buatan user, scan QR, dan ekspor CSV.
@@ -28,60 +29,182 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
     super.dispose();
   }
 
-  Future<void> _pindaiDanCariProduk() async {
-    final kodeTerbaca = await Navigator.of(context).push<String>(
-      buatRuteTransisiHalus(
-        const HalamanScanBarcode(
-          judulHalaman: 'Cari / Claim Produk via Scan',
-        ),
-      ),
-    );
-
-    if (kodeTerbaca == null || kodeTerbaca.isEmpty || !mounted) {
-      return;
-    }
-
-    final layanan = context.read<LayananInventaris>();
-    final produkCocok = await layanan.cariProdukLewatSku(kodeTerbaca);
-
-    if (!mounted) {
-      return;
-    }
-
-    if (produkCocok != null) {
-      Navigator.of(context).push(
-        buatRuteTransisiHalus(
-          HalamanDetailProduk(produkId: produkCocok.id!),
-        ),
-      );
-      return;
-    }
-
-    final tambahBaru = await showDialog<bool>(
+  Future<void> _tampilkanPilihanModeScan() async {
+    final modeDipilih = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('SKU Belum Terdaftar'),
-        content: Text(
-          'Kode "$kodeTerbaca" belum ada di database lokal. '
-          'Apakah Anda ingin mendaftarkan produk baru dengan kode ini?',
+      backgroundColor: TemaAplikasi.permukaanKartu,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: TemaAplikasi.garisBatas,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Pilih Mode Scan QR',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: TemaAplikasi.teksUtama,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Tentukan transaksi sebelum kamera memindai stiker QR produk.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: TemaAplikasi.teksRedup,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: TemaAplikasi.hijauLembut,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.move_to_inbox_outlined,
+                    color: TemaAplikasi.primerHijau,
+                  ),
+                ),
+                title: const Text(
+                  'Scan Terima Stok Masuk',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: TemaAplikasi.teksUtama,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Tambah stok saat barang baru datang / restock',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(ctx).pop('MASUK'),
+              ),
+              const Divider(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: TemaAplikasi.terakotaLembut,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.outbox_outlined,
+                    color: TemaAplikasi.aksenTerakota,
+                  ),
+                ),
+                title: const Text(
+                  'Scan Catat Stok Keluar',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: TemaAplikasi.teksUtama,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Kurangi stok saat penjualan atau barang diambil',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(ctx).pop('KELUAR'),
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Tutup'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Daftarkan Produk'),
-          ),
-        ],
       ),
     );
 
-    if (tambahBaru == true && mounted) {
-      Navigator.of(context).push(
-        buatRuteTransisiHalus(HalamanFormProduk(skuAwal: kodeTerbaca)),
+    if (modeDipilih != null && mounted) {
+      await _mulaiAlurScanStok(modeDipilih);
+    }
+  }
+
+  Future<void> _mulaiAlurScanStok(String jenisTransaksi) async {
+    final judulScan = jenisTransaksi == 'MASUK'
+        ? 'Scan QR — Stok Masuk'
+        : 'Scan QR — Stok Keluar';
+
+    while (true) {
+      if (!mounted) {
+        break;
+      }
+      final kodeTerbaca = await Navigator.of(context).push<String>(
+        buatRuteTransisiHalus(HalamanScanBarcode(judulHalaman: judulScan)),
       );
+
+      if (kodeTerbaca == null || kodeTerbaca.isEmpty || !mounted) {
+        break;
+      }
+
+      final layanan = context.read<LayananInventaris>();
+      final produkCocok = await layanan.cariProdukLewatSku(kodeTerbaca);
+
+      if (!mounted) {
+        break;
+      }
+
+      if (produkCocok != null) {
+        final aksiBerikutnya = await Navigator.of(context).push<String>(
+          buatRuteTransisiHalus(
+            HalamanMutasiStokQr(
+              produkId: produkCocok.id!,
+              jenisTransaksi: jenisTransaksi,
+            ),
+          ),
+        );
+        if (aksiBerikutnya == 'scan_lagi') {
+          continue;
+        }
+        break;
+      }
+
+      final tambahBaru = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('SKU Belum Terdaftar'),
+          content: Text(
+            'Kode "$kodeTerbaca" belum ada di database lokal. '
+            'Apakah Anda ingin mendaftarkan produk baru dengan kode ini?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Tutup'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Daftarkan Produk'),
+            ),
+          ],
+        ),
+      );
+
+      if (tambahBaru == true && mounted) {
+        Navigator.of(context).push(
+          buatRuteTransisiHalus(HalamanFormProduk(skuAwal: kodeTerbaca)),
+        );
+      }
+      break;
     }
   }
 
@@ -259,7 +382,7 @@ class _HalamanInventarisState extends State<HalamanInventaris> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: _pindaiDanCariProduk,
+                  onPressed: _tampilkanPilihanModeScan,
                   tooltip: 'Scan Barcode / QR',
                   style: IconButton.styleFrom(
                     backgroundColor: TemaAplikasi.navyMerek,

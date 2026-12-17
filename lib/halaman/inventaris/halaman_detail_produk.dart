@@ -96,7 +96,7 @@ class _HalamanDetailProdukState extends State<HalamanDetailProduk> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Tempelkan stiker QR ini pada kemasan barang untuk scan cepat & catat stok keluar secara offline.',
+              'Tempelkan stiker QR ini pada kemasan atau rak barang untuk scan cepat terima stok masuk dan catat stok keluar secara offline.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: TemaAplikasi.teksRedup),
             ),
